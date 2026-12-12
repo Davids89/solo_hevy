@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'preact/hooks'
+import { dbp, exportData, getMeta, replaceAll, setMeta } from './db.ts'
+import { dateStr, validateBackup } from './logic.ts'
+
+const aborted = (e: any) => e?.name === 'AbortError'
+
+export function Settings() {
+  const [last, setLast] = useState<number>()
+  const [storage, setStorage] = useState('')
+  const [files, setFiles] = useState<{ json: File; text: File } | null>(null)
+  const [msg, setMsg] = useState('')
+
+  async function refresh() {
+    setLast(await getMeta<number>('lastBackupAt'))
+    const persisted = await navigator.storage?.persisted?.()
+    const est = await navigator.storage?.estimate?.()
+    setStorage(`Persistent storage: ${persisted ? 'yes' : 'no'} (asked: ${(await getMeta('persistAsked')) ? 'yes' : 'not yet'}, granted: ${String(await getMeta('persisted'))}). Used ${((est?.usage ?? 0) / 1e6).toFixed(1)} MB of ${((est?.quota ?? 0) / 1e6).toFixed(0)} MB. Not guaranteed: export backups.`)
+  }
+  useEffect(() => void refresh(), [])
+
+  async function build() {
+    const json = JSON.stringify(await exportData())
+    const name = `solo-hevy-${dateStr(Date.now())}.json`
+    setFiles({ json: new File([json], name, { type: 'application/json' }), text: new File([json], name, { type: 'text/plain' }) })
+    setMsg('')
+  }
+
+  // No await before the first share(): iOS needs the tap's user activation.
+  function save() {
+    if (!files) return
+    const share = (f: File) => (navigator.canShare?.({ files: [f] }) ? navigator.share({ files: [f] }) : Promise.reject(new Error('no share')))
+    share(files.json)
+      .catch((e) => (aborted(e) ? Promise.reject(e) : share(files.text)))
+      .catch((e) => {
+        if (aborted(e)) return Promise.reject(e)
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(files.json)
+        a.download = files.json.name
+        a.click()
+      })
+      .then(async () => {
+        await setMeta('lastBackupAt', Date.now())
+        setFiles(null)
+        setMsg('Backup saved.')
+        refresh()
+      })
+      .catch(() => {}) // cancelled by the user: not a backup
+  }
+
+  async function onImport(ev: Event) {
+    const input = ev.currentTarget as HTMLInputElement
+    const f = input.files?.[0]
+    input.value = ''
+    if (!f) return
+    try {
+      const b = validateBackup(await f.text())
+      if (!confirm(`This REPLACES all current data with the backup (${b.workouts.length} workouts, ${b.routines.length} routines, ${b.exercises.length} exercises). Continue?`)) return
+      await replaceAll(b)
+      setMsg('Import done.')
+    } catch (e: any) {
+      setMsg(`Import failed, nothing changed: ${e.message}`)
+    }
+  }
+
+  return (
+    <>
+      <h1>Settings</h1>
+      <div class="card">
+        <h2>Backup</h2>
+        <p class="dim">Last export: {last ? new Date(last).toLocaleString() : 'never'}</p>
+        <div class="bar">
+          <button onClick={build}>Export</button>
+          {files && <button class="pri" onClick={save}>Save {files.json.name}</button>}
+        </div>
+        <p class="dim">Import replaces all current data.</p>
+        <input type="file" accept=".json,application/json" onChange={onImport} />
+        {msg && <p class={msg.includes('failed') ? 'err' : ''}>{msg}</p>}
+      </div>
+      <div class="card">
+        <h2>Storage</h2>
+        <p class="dim">{storage}</p>
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,151 @@
+// Pure logic (no DOM, no IndexedDB) so it can be tested with `node --test`.
+export type Exercise = { id: string; name: string; muscle: string; builtin: boolean }
+export type RoutineItem = { exerciseId: string; sets: { reps?: number; kg?: number }[] }
+export type Routine = { id: string; name: string; order: number; items: RoutineItem[] }
+export type WSet = { reps: number; kg: number }
+export type WExercise = { exerciseId: string; name: string; sets: WSet[] }
+export type Workout = {
+  id: string
+  startedAt: number
+  endedAt: number
+  title: string
+  routineId?: string
+  exercises: WExercise[]
+  importKey?: string
+}
+// Active workout keeps raw strings so typing "12." or "" works; converted on finish.
+export type ASet = { reps: string; kg: string; done: boolean }
+export type Active = {
+  id: string // fixed at start, so Finish is idempotent (same id = same record)
+  startedAt: number
+  title: string
+  routineId?: string
+  exercises: { exerciseId: string; name: string; sets: ASet[] }[]
+}
+
+export const SCHEMA_VERSION = 1
+
+/** Keeps only a non-negative number: comma -> dot, no sign, one separator. */
+export function cleanNum(s: string, decimal: boolean): string {
+  if (!decimal) return s.replace(/\D/g, '')
+  const t = s.replace(',', '.').replace(/[^\d.]/g, '')
+  const i = t.indexOf('.')
+  return i < 0 ? t : t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '')
+}
+
+/** Empty or invalid -> undefined. */
+export function toNum(s: string): number | undefined {
+  const n = parseFloat(cleanNum(s, true))
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
+/** Sets from the most recent workout (iterated newest first) per exercise id. */
+export async function collectLast(
+  newestFirst: Iterable<Workout> | AsyncIterable<Workout>,
+  ids: string[],
+): Promise<Map<string, WSet[]>> {
+  const found = new Map<string, WSet[]>()
+  for await (const w of newestFirst) {
+    for (const e of w.exercises) {
+      if (ids.includes(e.exerciseId) && !found.has(e.exerciseId) && e.sets.length) found.set(e.exerciseId, e.sets)
+    }
+    if (found.size >= new Set(ids).size) break
+  }
+  return found
+}
+
+const str = (n?: number) => (n === undefined ? '' : String(n))
+
+/** Prefill: last time's sets if any, else the routine's targets. */
+export function buildActive(
+  routine: Routine | undefined,
+  names: Map<string, string>,
+  last: Map<string, WSet[]>,
+  now: number,
+  id: string,
+): Active {
+  if (!routine) return { id, startedAt: now, title: 'Workout', exercises: [] }
+  return {
+    id,
+    startedAt: now,
+    title: routine.name,
+    routineId: routine.id,
+    // items whose exercise was deleted are skipped
+    exercises: routine.items.filter((it) => names.has(it.exerciseId)).map((it) => {
+      const prev = last.get(it.exerciseId)
+      const sets = prev
+        ? prev.map((s) => ({ reps: str(s.reps), kg: str(s.kg), done: false }))
+        : it.sets.map((s) => ({ reps: str(s.reps), kg: str(s.kg), done: false }))
+      return { exerciseId: it.exerciseId, name: names.get(it.exerciseId)!, sets }
+    }),
+  }
+}
+
+/** Keeps only done sets; exercises without any done set are dropped. */
+export function finishWorkout(a: Active, now: number): Workout {
+  const exercises = a.exercises
+    .map((e) => ({
+      exerciseId: e.exerciseId,
+      name: e.name,
+      sets: e.sets.filter((s) => s.done).map((s) => ({ reps: toNum(s.reps) ?? 0, kg: toNum(s.kg) ?? 0 })),
+    }))
+    .filter((e) => e.sets.length)
+  const w: Workout = { id: a.id, startedAt: a.startedAt, endedAt: now, title: a.title, exercises }
+  if (a.routineId) w.routineId = a.routineId
+  return w
+}
+
+export type Backup = {
+  app: 'solo-hevy'
+  schemaVersion: number
+  exportedAt: string
+  exercises: Exercise[]
+  routines: Routine[]
+  workouts: Workout[]
+}
+
+const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null && !Array.isArray(x)
+const isNum = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
+const isOpt = (x: unknown) => x === undefined || (isNum(x) && (x as number) >= 0)
+
+/** Throws Error with a readable message if the text is not a valid backup. */
+export function validateBackup(text: string): Backup {
+  let d: unknown
+  try {
+    d = JSON.parse(text)
+  } catch {
+    throw new Error('Not a JSON file')
+  }
+  if (!isObj(d) || d.app !== 'solo-hevy') throw new Error('Not a Solo Hevy backup')
+  if (d.schemaVersion !== SCHEMA_VERSION) throw new Error(`Unsupported backup version: ${d.schemaVersion}`)
+  if (!Array.isArray(d.exercises) || !Array.isArray(d.routines) || !Array.isArray(d.workouts))
+    throw new Error('Backup is missing data')
+  const bad = (what: string) => new Error(`Invalid ${what} in backup`)
+  for (const e of d.exercises)
+    if (!isObj(e) || typeof e.id !== 'string' || typeof e.name !== 'string' || typeof e.muscle !== 'string') throw bad('exercise')
+  for (const r of d.routines) {
+    if (!isObj(r) || typeof r.id !== 'string' || typeof r.name !== 'string' || !isNum(r.order) || !Array.isArray(r.items)) throw bad('routine')
+    for (const it of r.items) if (!isObj(it) || typeof it.exerciseId !== 'string' || !Array.isArray(it.sets)) throw bad('routine')
+    for (const it of r.items) for (const s of it.sets) if (!isObj(s) || !isOpt(s.reps) || !isOpt(s.kg)) throw bad('routine')
+  }
+  for (const w of d.workouts) {
+    if (!isObj(w) || typeof w.id !== 'string' || !isNum(w.startedAt) || !isNum(w.endedAt) || typeof w.title !== 'string' || !Array.isArray(w.exercises))
+      throw bad('workout')
+    for (const e of w.exercises) {
+      if (!isObj(e) || typeof e.exerciseId !== 'string' || typeof e.name !== 'string' || !Array.isArray(e.sets)) throw bad('workout')
+      for (const s of e.sets) if (!isObj(s) || !isNum(s.reps) || !isNum(s.kg) || s.reps < 0 || s.kg < 0) throw bad('workout')
+    }
+  }
+  return d as Backup
+}
+
+export const pad = (n: number) => String(n).padStart(2, '0')
+export const dateStr = (t: number | Date) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** True when a backup reminder is due: finished workouts exist and no export in 7 days. */
+export function backupDue(hasWorkouts: boolean, lastBackupAt: number | undefined, now: number): boolean {
+  return hasWorkouts && (lastBackupAt === undefined || now - lastBackupAt > 7 * 864e5)
+}
