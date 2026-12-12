@@ -1,0 +1,38 @@
+# Image credits
+
+Exercise images in `public/exercises/` come from [wger](https://wger.de) (https://wger.de/api/v2/exerciseimage/).
+Each one was converted to WebP and resized to at most 400 px (adapted). Adapted
+CC-BY-SA images remain under the same CC-BY-SA license. Author "unknown" means wger lists no author.
+
+| Exercise | Author | License | Source | Changes |
+|---|---|---|---|---|
+| Barbell Curl | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/91/view/) | resized |
+| Barbell Row | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/83/view/) | resized |
+| Bench Press | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/73/view/) | resized |
+| Crunch | unknown | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/167/view/) | resized |
+| Deadlift | philip | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/184/view/) | resized |
+| Dip | cshep442 | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/194/view/) | resized |
+| Dumbbell Curl | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/92/view/) | resized |
+| Dumbbell Fly | cshep442 | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/238/view/) | resized |
+| Front Squat | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/257/view/) | resized |
+| Hammer Curl | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/272/view/) | resized |
+| Hanging Leg Raise | unknown | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/979/view/) | resized |
+| Hip Thrust | gustavo5 | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/294/view/) | resized |
+| Incline Bench Press | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/538/view/) | resized |
+| Lat Pulldown | Franpol | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/158/view/) | resized |
+| Lateral Raise | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/348/view/) | resized |
+| Leg Curl | Franpol | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/364/view/) | resized |
+| Leg Extension | gustavo5 | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/369/view/) | resized |
+| Leg Press | Franpol | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/373/view/) | resized |
+| Lunge | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/206/view/) | resized |
+| Overhead Press | nishant0712 | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/1893/view/) | resized |
+| Plank | utkb | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/458/view/) | resized |
+| Pull-Up | Imobard | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/475/view/) | resized |
+| Push-Up | philip | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/1086/view/) | resized |
+| Rear Delt Fly | cshep442 | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/487/view/) | resized |
+| Romanian Deadlift | unknown | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/507/view/) | resized |
+| Seated Cable Row | Franpol | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/1117/view/) | resized |
+| Skull Crusher | Everkinetic | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [wger](https://wger.de/en/exercise/246/view/) | resized |
+| Squat | Workout Guru | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/1801/view/) / [original](https://workoutguru.fit/exercises/barbell-full-squat-video-exercise-guide-tips-004312/) | resized |
+| Standing Calf Raise | clafal | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/622/view/) | resized |
+| Triceps Pushdown | unknown | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/805/view/) | resized |

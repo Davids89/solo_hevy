@@ -1,6 +1,37 @@
 import { useEffect, useState } from 'preact/hooks'
 import { dbp, MUSCLES, uid, usage } from './db.ts'
 import type { Exercise } from './logic.ts'
+import { CREDITS } from './credits.ts'
+
+const HAS_IMG = new Set(CREDITS.map((c) => c.id))
+const src = (id: string) => `${import.meta.env.BASE_URL}exercises/${id}.webp`
+
+/** Thumbnail of a built-in's bundled image; nothing if there is none. Tap = full screen (see Lightbox). */
+export function Thumb({ id }: { id: string }) {
+  if (!HAS_IMG.has(id)) return null
+  return <img class="thumb" src={src(id)} alt="" onClick={(ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('zoom', { detail: src(id) })) }} />
+}
+
+/** Mounted once in App: content-visibility on rows would clip a fixed overlay rendered inside them. */
+export function Lightbox() {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const f = (ev: Event) => setUrl((ev as CustomEvent<string>).detail)
+    addEventListener('zoom', f)
+    return () => removeEventListener('zoom', f)
+  }, [])
+  return url ? <img class="zoom" src={url} alt="" onClick={() => setUrl('')} /> : null
+}
+
+function ExRow({ e, onClick, children }: { e: Exercise; onClick?: () => void; children?: any }) {
+  return (
+    <div class="row" onClick={onClick}>
+      <Thumb id={e.id} />
+      <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
+      {children}
+    </div>
+  )
+}
 
 export function useExercises() {
   const [list, setList] = useState<Exercise[]>([])
@@ -22,10 +53,7 @@ export function Picker({ onPick, onCancel }: { onPick: (e: Exercise) => void; on
         <button onClick={onCancel}>Close</button>
       </div>
       {list.filter((e) => match(e, q)).map((e) => (
-        <div class="row" key={e.id} onClick={() => onPick(e)}>
-          <span class="grow">{e.name}</span>
-          <span class="dim">{e.muscle}</span>
-        </div>
+        <ExRow key={e.id} e={e} onClick={() => onPick(e)} />
       ))}
     </div>
   )
@@ -84,11 +112,10 @@ export function Exercises() {
         </div>
       )}
       {list.filter((e) => match(e, q)).map((e) => (
-        <div class="row" key={e.id}>
-          <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
+        <ExRow key={e.id} e={e}>
           {!e.builtin && <button onClick={() => open(e)}>Edit</button>}
           {!e.builtin && <button class="bad" onClick={() => del(e)}>Delete</button>}
-        </div>
+        </ExRow>
       ))}
     </>
   )

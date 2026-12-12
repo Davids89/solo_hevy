@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { clearActive, dbp, finishActive, getActive, saveActive, uid } from './db.ts'
 import { buildActive, cleanNum, collectLast, finishWorkout, type Active, type Routine, type Workout as W } from './logic.ts'
-import { Picker } from './exercises.tsx'
+import { Picker, Thumb } from './exercises.tsx'
 
 /** Starts a workout (or just returns to the one in progress). */
 export async function startWorkout(routine?: Routine) {
@@ -57,6 +57,7 @@ export function Workout() {
       {a.exercises.map((e, i) => (
         <div class="card" key={i}>
           <header>
+            <Thumb id={e.exerciseId} />
             <h2>{e.name}</h2>
             <button class="bad" onClick={() => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) }))}>✕</button>
           </header>

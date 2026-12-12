@@ -30,7 +30,6 @@ sync. Units are kg only.
 3. Log a workout from a routine (sets x reps x weight), or start an empty one.
 4. Workout history.
 5. JSON backup export and import, with a reminder to back up.
-6. Import past workouts from a Hevy CSV export.
 
 ## Risks
 - **iOS can delete the app's data.** Safari may clear website storage for sites
@@ -43,7 +42,12 @@ sync. Units are kg only.
 ## Not now (maybe later)
 Charts and progress graphs, personal records, rest timer, supersets, lb units,
 set types, RPE, notes, plate calculator, body measurements, cloud backup or sync,
-smartwatch, exercise images or videos, workout programs or folders.
+smartwatch, exercise videos or GIFs, workout programs or folders, importing
+past workouts from a Hevy CSV export (dropped from the MVP).
+
+## Exercise images
+Built-in exercises show a bundled image (from wger.de, CC-BY-SA, resized) that also
+works offline. Credits live in `CREDITS.md` and in Settings, "Image credits".
 
 ## Never
 Monetization, multiple users, public sharing.

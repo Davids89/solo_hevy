@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { dbp, exportData, getMeta, replaceAll, setMeta } from './db.ts'
+import { CREDITS } from './credits.ts'
 import { dateStr, validateBackup } from './logic.ts'
 
 const aborted = (e: any) => e?.name === 'AbortError'
@@ -79,6 +80,15 @@ export function Settings() {
       <div class="card">
         <h2>Storage</h2>
         <p class="dim">{storage}</p>
+      </div>
+      <div class="card">
+        <h2>Image credits</h2>
+        <p class="dim">Exercise images from wger.de, resized (adapted) and shared under the same license.</p>
+        {CREDITS.map((c) => (
+          <p class="dim" key={c.id}>
+            {c.name}: {c.author}, <a href={c.licenseUrl}>{c.license}</a>, <a href={c.source}>source</a>, resized
+          </p>
+        ))}
       </div>
     </>
   )

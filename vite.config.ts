@@ -13,7 +13,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'prompt', // an update never reloads mid-workout
-      includeAssets: ['icon-180.png'],
+      includeAssets: ['icon-180.png', 'exercises/*.webp'],
       manifest: {
         name: 'Solo Hevy',
         short_name: 'Solo Hevy',

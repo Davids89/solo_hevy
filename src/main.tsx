@@ -2,7 +2,7 @@ import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { registerSW } from 'virtual:pwa-register'
 import { getActive, getMeta, setMeta } from './db.ts'
-import { Exercises } from './exercises.tsx'
+import { Exercises, Lightbox } from './exercises.tsx'
 import { Routines } from './routines.tsx'
 import { Workout } from './workout.tsx'
 import { History } from './history.tsx'
@@ -71,6 +71,7 @@ function App() {
       <main>
         {page === 'workout' ? <Workout /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : <History id={arg} />}
       </main>
+      <Lightbox />
       <nav>
         {nav('history', 'History')}
         {nav('routines', 'Routines')}
