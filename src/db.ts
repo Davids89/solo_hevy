@@ -20,18 +20,23 @@ interface Schema extends DBSchema {
   workouts: { key: string; value: Workout; indexes: { startedAt: number; importKey: string } }
   active: { key: string; value: Active }
   meta: { key: string; value: unknown }
+  photos: { key: string; value: string }
 }
 
-export const dbp = openDB<Schema>('solo-hevy', 1, {
-  upgrade(db, _old, _new, tx) {
-    db.createObjectStore('exercises', { keyPath: 'id' })
-    db.createObjectStore('routines', { keyPath: 'id' })
-    const w = db.createObjectStore('workouts', { keyPath: 'id' })
-    w.createIndex('startedAt', 'startedAt')
-    w.createIndex('importKey', 'importKey', { unique: true }) // for the Hevy import (T7)
-    db.createObjectStore('active') // single key: 'current'
-    db.createObjectStore('meta').put(SCHEMA_VERSION, 'schemaVersion')
-    for (const [name, muscle] of BUILTINS) tx.objectStore('exercises').put({ id: slug(name), name, muscle, builtin: true })
+export const dbp = openDB<Schema>('solo-hevy', 2, {
+  upgrade(db, old, _new, tx) {
+    if (old < 1) {
+      db.createObjectStore('exercises', { keyPath: 'id' })
+      db.createObjectStore('routines', { keyPath: 'id' })
+      const w = db.createObjectStore('workouts', { keyPath: 'id' })
+      w.createIndex('startedAt', 'startedAt')
+      w.createIndex('importKey', 'importKey', { unique: true }) // for the Hevy import (T7)
+      db.createObjectStore('active') // single key: 'current'
+      db.createObjectStore('meta')
+      for (const [name, muscle] of BUILTINS) tx.objectStore('exercises').put({ id: slug(name), name, muscle, builtin: true })
+    }
+    if (old < 2) db.createObjectStore('photos') // key = exerciseId, value = JPEG data URL
+    tx.objectStore('meta').put(SCHEMA_VERSION, 'schemaVersion')
   },
 })
 
@@ -62,21 +67,45 @@ export async function usage(exerciseId: string) {
 
 export async function exportData(): Promise<Backup> {
   const d = await dbp
-  const tx = d.transaction(['exercises', 'routines', 'workouts'])
-  const [exercises, routines, workouts] = await Promise.all([
+  const tx = d.transaction(['exercises', 'routines', 'workouts', 'photos'])
+  const [exercises, routines, workouts, keys, urls] = await Promise.all([
     tx.objectStore('exercises').getAll(), tx.objectStore('routines').getAll(), tx.objectStore('workouts').getAll(),
+    tx.objectStore('photos').getAllKeys(), tx.objectStore('photos').getAll(),
   ])
-  return { app: 'solo-hevy', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), exercises, routines, workouts }
+  const photos = keys.map((k, i) => ({ exerciseId: k, dataUrl: urls[i] }))
+  return { app: 'solo-hevy', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), exercises, routines, workouts, photos }
 }
 
 /** Replaces everything in ONE transaction; call only with validated data. */
 export async function replaceAll(b: Backup) {
-  const tx = (await dbp).transaction(['exercises', 'routines', 'workouts'], 'readwrite')
+  const tx = (await dbp).transaction(['exercises', 'routines', 'workouts', 'photos'], 'readwrite')
   const parts = [['exercises', b.exercises], ['routines', b.routines], ['workouts', b.workouts]] as const
   for (const [name, rows] of parts) {
     const s = tx.objectStore(name) as any
     s.clear()
     for (const r of rows) s.put(r)
   }
+  tx.objectStore('photos').clear()
+  for (const p of b.photos) tx.objectStore('photos').put(p.dataUrl, p.exerciseId)
   await tx.done
+  await loadPhotos()
+}
+
+/** All photos in memory (a few KB each), loaded in one pass; Thumb listens to the 'photos' event. */
+export const photos = new Map<string, string>()
+export async function loadPhotos() {
+  const tx = (await dbp).transaction('photos')
+  const [keys, urls] = await Promise.all([tx.store.getAllKeys(), tx.store.getAll()])
+  photos.clear()
+  keys.forEach((k, i) => photos.set(k, urls[i]))
+  dispatchEvent(new Event('photos'))
+}
+export async function setPhoto(id: string, url?: string) {
+  const tx = (await dbp).transaction('photos', 'readwrite')
+  if (url) tx.store.put(url, id)
+  else tx.store.delete(id)
+  await tx.done
+  if (url) photos.set(id, url)
+  else photos.delete(id)
+  dispatchEvent(new Event('photos'))
 }

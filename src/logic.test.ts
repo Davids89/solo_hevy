@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue } from './logic.ts'
+import { fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue } from './logic.ts'
 import type { Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
@@ -47,7 +47,7 @@ test('backup validation', () => {
   assert.ok(validateBackup(JSON.stringify(ok)))
   assert.throws(() => validateBackup('nope'))
   assert.throws(() => validateBackup(JSON.stringify({ ...ok, app: 'x' })))
-  assert.throws(() => validateBackup(JSON.stringify({ ...ok, schemaVersion: 2 })))
+  assert.throws(() => validateBackup(JSON.stringify({ ...ok, schemaVersion: 3 })))
   assert.throws(() => validateBackup(JSON.stringify({ ...ok, workouts: [{ id: 1 }] })))
   assert.throws(() => validateBackup(JSON.stringify({ ...ok, routines: undefined })))
   const bad = (p: object) => JSON.stringify({ ...ok, ...p })
@@ -67,4 +67,26 @@ test('backup reminder', () => {
   assert.equal(backupDue(true, undefined, 0), true)
   assert.equal(backupDue(true, 0, 6 * 864e5), false)
   assert.equal(backupDue(true, 0, 8 * 864e5), true)
+})
+
+test('backup v1 has no photos, v2 validates photos', () => {
+  const v1 = { app: 'solo-hevy', schemaVersion: 1, exportedAt: '', exercises: [], routines: [], workouts: [] }
+  assert.deepEqual(validateBackup(JSON.stringify(v1)).photos, [])
+  const v2 = (photos: unknown) => JSON.stringify({ ...v1, schemaVersion: 2, photos })
+  const good = { exerciseId: 'a', dataUrl: 'data:image/jpeg;base64,AAAA' }
+  assert.equal(validateBackup(v2([good])).photos.length, 1)
+  assert.equal(validateBackup(v2([])).photos.length, 0)
+  assert.throws(() => validateBackup(v2(undefined)))
+  assert.throws(() => validateBackup(v2([{ ...good, exerciseId: 1 }])))
+  assert.throws(() => validateBackup(v2([{ ...good, dataUrl: 'http://x/y.jpg' }])))
+  assert.throws(() => validateBackup(v2([{ ...good, dataUrl: 5 }])))
+  assert.throws(() => validateBackup(v2([{ ...good, dataUrl: 'data:image/jpeg;base64,' + 'A'.repeat(400_000) }])))
+  assert.throws(() => validateBackup(v2([null])))
+})
+
+test('fitSize: long side <= 800, keeps ratio, no upscale', () => {
+  assert.deepEqual(fitSize(4000, 3000), { w: 800, h: 600 })
+  assert.deepEqual(fitSize(3000, 4000), { w: 600, h: 800 })
+  assert.deepEqual(fitSize(400, 300), { w: 400, h: 300 })
+  assert.deepEqual(fitSize(10000, 1), { w: 800, h: 1 })
 })

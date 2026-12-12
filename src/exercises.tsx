@@ -1,15 +1,57 @@
-import { useEffect, useState } from 'preact/hooks'
-import { dbp, MUSCLES, uid, usage } from './db.ts'
-import type { Exercise } from './logic.ts'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { dbp, loadPhotos, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
+import { fitSize, PHOTO_MAX_BYTES, type Exercise } from './logic.ts'
 import { CREDITS } from './credits.ts'
 
 const HAS_IMG = new Set(CREDITS.map((c) => c.id))
 const src = (id: string) => `${import.meta.env.BASE_URL}exercises/${id}.webp`
 
-/** Thumbnail of a built-in's bundled image; nothing if there is none. Tap = full screen (see Lightbox). */
+loadPhotos()
+
+/** Thumbnail: my photo if any, else the built-in's bundled image, else nothing. Tap = full screen (see Lightbox). */
 export function Thumb({ id }: { id: string }) {
-  if (!HAS_IMG.has(id)) return null
-  return <img class="thumb" src={src(id)} alt="" onClick={(ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('zoom', { detail: src(id) })) }} />
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const f = () => tick((n) => n + 1)
+    addEventListener('photos', f)
+    return () => removeEventListener('photos', f)
+  }, [])
+  const url = photos.get(id) ?? (HAS_IMG.has(id) ? src(id) : '')
+  if (!url) return null
+  return <img class="thumb" src={url} alt="" onClick={(ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('zoom', { detail: url })) }} />
+}
+
+/** Picked file -> JPEG data URL, <= 800 px, <= 200 KB. Throws if it is not a readable image. */
+async function toJpeg(file: File): Promise<string> {
+  let img: ImageBitmap | HTMLImageElement
+  try {
+    img = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch {
+    // Fallback: <img> (browsers apply EXIF orientation to it by default)
+    const u = URL.createObjectURL(file)
+    try {
+      img = new Image()
+      img.src = u
+      await img.decode()
+    } finally {
+      URL.revokeObjectURL(u)
+    }
+  }
+  const w = 'naturalWidth' in img ? img.naturalWidth : img.width
+  const h = 'naturalHeight' in img ? img.naturalHeight : img.height
+  const t = fitSize(w, h)
+  const c = document.createElement('canvas')
+  c.width = t.w
+  c.height = t.h
+  const x = c.getContext('2d')!
+  x.fillStyle = '#fff' // PNG transparency would turn black in a JPEG
+  x.fillRect(0, 0, t.w, t.h)
+  x.drawImage(img, 0, 0, t.w, t.h)
+  let q = 0.75
+  let url = c.toDataURL('image/jpeg', q)
+  while (url.length * 0.75 > PHOTO_MAX_BYTES && q > 0.3) url = c.toDataURL('image/jpeg', (q -= 0.1))
+  if (!url.startsWith('data:image/jpeg')) throw new Error('no jpeg')
+  return url
 }
 
 /** Mounted once in App: content-visibility on rows would clip a fixed overlay rendered inside them. */
@@ -65,6 +107,9 @@ export function Exercises() {
   const [form, setForm] = useState<Exercise | null>(null)
   const [isNew, setIsNew] = useState(false)
   const [err, setErr] = useState('')
+  const [msg, setMsg] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const target = useRef('')
 
   const open = (e: Exercise | null) => {
     setIsNew(!e)
@@ -87,12 +132,28 @@ export function Exercises() {
       : `Delete "${e.name}"?`
     if (!confirm(warn)) return
     await (await dbp).delete('exercises', e.id)
+    await setPhoto(e.id)
     reload()
+  }
+
+  async function onPhoto(ev: Event) {
+    const input = ev.currentTarget as HTMLInputElement
+    const f = input.files?.[0]
+    input.value = ''
+    if (!f) return
+    try {
+      await setPhoto(target.current, await toJpeg(f))
+      setMsg('')
+    } catch {
+      setMsg('That file could not be read as a picture. Nothing changed.')
+    }
   }
 
   return (
     <>
       <h1>Exercises</h1>
+      <input ref={file} type="file" accept="image/*" hidden onChange={onPhoto} />
+      {msg && <div class="err">{msg}</div>}
       {form ? (
         <div class="card">
           <input placeholder="Name" value={form.name} onInput={(e) => setForm({ ...form, name: e.currentTarget.value })} />
@@ -113,6 +174,8 @@ export function Exercises() {
       )}
       {list.filter((e) => match(e, q)).map((e) => (
         <ExRow key={e.id} e={e}>
+          <button onClick={() => { target.current = e.id; file.current!.click() }}>Photo</button>
+          {photos.has(e.id) && <button onClick={() => setPhoto(e.id)}>Remove photo</button>}
           {!e.builtin && <button onClick={() => open(e)}>Edit</button>}
           {!e.builtin && <button class="bad" onClick={() => del(e)}>Delete</button>}
         </ExRow>

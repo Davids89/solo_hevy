@@ -29,7 +29,8 @@ sync. Units are kg only.
 2. Routines: create, edit, reorder and delete them, with no limit.
 3. Log a workout from a routine (sets x reps x weight), or start an empty one.
 4. Workout history.
-5. JSON backup export and import, with a reminder to back up.
+5. JSON backup export and import (includes my own photos), with a reminder to back up.
+6. My own photo for any exercise (camera or library), shown as its thumbnail.
 
 ## Risks
 - **iOS can delete the app's data.** Safari may clear website storage for sites
@@ -48,6 +49,11 @@ past workouts from a Hevy CSV export (dropped from the MVP).
 ## Exercise images
 Built-in exercises show a bundled image (from wger.de, CC-BY-SA, resized) that also
 works offline. Credits live in `CREDITS.md` and in Settings, "Image credits".
+
+My own photo: any exercise (built-in or custom) can get a photo from the Exercises
+screen. It replaces the bundled image; "Remove photo" brings the bundled one back.
+It is resized to 800 px (JPEG, <= 200 KB) and stored on the device. The backup
+(schemaVersion 2) contains these photos, never the bundled images; v1 backups still import.
 
 ## Never
 Monetization, multiple users, public sharing.

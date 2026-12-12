@@ -23,7 +23,16 @@ export type Active = {
   exercises: { exerciseId: string; name: string; sets: ASet[] }[]
 }
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
+export type Photo = { exerciseId: string; dataUrl: string }
+export const PHOTO_MAX_PX = 800
+export const PHOTO_MAX_BYTES = 200_000
+
+/** Size that fits in max x max keeping the aspect ratio; never upscales. */
+export function fitSize(w: number, h: number, max = PHOTO_MAX_PX): { w: number; h: number } {
+  const k = Math.min(1, max / Math.max(w, h))
+  return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) }
+}
 
 /** Keeps only a non-negative number: comma -> dot, no sign, one separator. */
 export function cleanNum(s: string, decimal: boolean): string {
@@ -102,6 +111,7 @@ export type Backup = {
   exercises: Exercise[]
   routines: Routine[]
   workouts: Workout[]
+  photos: Photo[]
 }
 
 const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -117,7 +127,7 @@ export function validateBackup(text: string): Backup {
     throw new Error('Not a JSON file')
   }
   if (!isObj(d) || d.app !== 'solo-hevy') throw new Error('Not a Solo Hevy backup')
-  if (d.schemaVersion !== SCHEMA_VERSION) throw new Error(`Unsupported backup version: ${d.schemaVersion}`)
+  if (d.schemaVersion !== 1 && d.schemaVersion !== SCHEMA_VERSION) throw new Error(`Unsupported backup version: ${d.schemaVersion}`)
   if (!Array.isArray(d.exercises) || !Array.isArray(d.routines) || !Array.isArray(d.workouts))
     throw new Error('Backup is missing data')
   const bad = (what: string) => new Error(`Invalid ${what} in backup`)
@@ -136,6 +146,11 @@ export function validateBackup(text: string): Backup {
       for (const s of e.sets) if (!isObj(s) || !isNum(s.reps) || !isNum(s.kg) || s.reps < 0 || s.kg < 0) throw bad('workout')
     }
   }
+  if (d.schemaVersion === 1) d.photos = []
+  if (!Array.isArray(d.photos)) throw new Error('Backup is missing data')
+  for (const p of d.photos)
+    if (!isObj(p) || typeof p.exerciseId !== 'string' || typeof p.dataUrl !== 'string' || !p.dataUrl.startsWith('data:image/') || p.dataUrl.length > 400_000)
+      throw bad('photo')
   return d as Backup
 }
 
