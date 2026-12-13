@@ -8,8 +8,8 @@ const src = (id: string) => `${import.meta.env.BASE_URL}exercises/${id}.webp`
 
 loadPhotos()
 
-/** Thumbnail: my photo if any, else the built-in's bundled image, else nothing. Tap = full screen (see Lightbox). */
-export function Thumb({ id }: { id: string }) {
+/** Thumbnail: my photo if any, else the built-in's bundled image, else the name's initial. Tap = full screen (see Lightbox). */
+export function Thumb({ id, name }: { id: string; name: string }) {
   const [, tick] = useState(0)
   useEffect(() => {
     const f = () => tick((n) => n + 1)
@@ -17,7 +17,7 @@ export function Thumb({ id }: { id: string }) {
     return () => removeEventListener('photos', f)
   }, [])
   const url = photos.get(id) ?? (HAS_IMG.has(id) ? src(id) : '')
-  if (!url) return null
+  if (!url) return <span class="thumb" onClick={(ev) => ev.stopPropagation()}>{(name.trim()[0] ?? '?').toUpperCase()}</span>
   return <img class="thumb" src={url} alt="" onClick={(ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('zoom', { detail: url })) }} />
 }
 
@@ -68,7 +68,7 @@ export function Lightbox() {
 function ExRow({ e, onClick, children }: { e: Exercise; onClick?: () => void; children?: any }) {
   return (
     <div class="row" onClick={onClick}>
-      <Thumb id={e.id} />
+      <Thumb id={e.id} name={e.name} />
       <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
       {children}
     </div>

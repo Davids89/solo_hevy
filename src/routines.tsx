@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { dbp, uid } from './db.ts'
 import { cleanNum, toNum, type Routine } from './logic.ts'
-import { Picker, useExercises } from './exercises.tsx'
+import { Picker, Thumb, useExercises } from './exercises.tsx'
 import { startWorkout } from './workout.tsx'
 
 export function Routines({ id }: { id?: string }) {
@@ -85,6 +85,7 @@ function Editor({ id }: { id: string }) {
       {d.items.map((it, i) => (
         <div class="card" key={i}>
           <header>
+            <Thumb id={it.exerciseId} name={names.get(it.exerciseId) ?? '?'} />
             <h2>{names.get(it.exerciseId) ?? '?'}</h2>
             <button onClick={() => move(i, -1)}>↑</button>
             <button onClick={() => move(i, 1)}>↓</button>

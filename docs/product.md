@@ -30,7 +30,7 @@ sync. Units are kg only.
 3. Log a workout from a routine (sets x reps x weight), or start an empty one.
 4. Workout history.
 5. JSON backup export and import (includes my own photos), with a reminder to back up.
-6. My own photo for any exercise (camera or library), shown as its thumbnail.
+6. My own photo for any exercise (camera or library). Every place that lists an exercise shows a small avatar: my photo, else the bundled image, else the exercise's initial.
 
 ## Risks
 - **iOS can delete the app's data.** Safari may clear website storage for sites

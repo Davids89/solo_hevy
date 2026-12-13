@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, getMeta } from './db.ts'
 import { backupDue, cleanNum, toNum, type Workout } from './logic.ts'
+import { Thumb } from './exercises.tsx'
 import { startWorkout } from './workout.tsx'
 
 const PAGE = 50
@@ -95,7 +96,7 @@ function Detail({ id }: { id: string }) {
       <p class="dim">{new Date(w.startedAt).toLocaleString()} · {mins(w)} min</p>
       {w.exercises.map((e, i) => (
         <div class="card" key={i}>
-          <header><h2>{e.name}</h2></header>
+          <header><Thumb id={e.exerciseId} name={e.name} /><h2>{e.name}</h2></header>
           {e.sets.map((_, k) => (
             <div class="set" style="grid-template-columns:28px 1fr 1fr" key={k}>
               <span class="dim">{k + 1}</span>

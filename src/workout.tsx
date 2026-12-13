@@ -57,7 +57,7 @@ export function Workout() {
       {a.exercises.map((e, i) => (
         <div class="card" key={i}>
           <header>
-            <Thumb id={e.exerciseId} />
+            <Thumb id={e.exerciseId} name={e.name} />
             <h2>{e.name}</h2>
             <button class="bad" onClick={() => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) }))}>✕</button>
           </header>
