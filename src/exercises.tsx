@@ -89,9 +89,9 @@ function ExerciseForm({ start, isNew, list, onSaved, onCancel }: { start: Exerci
   }
   return (
     <div class="card">
-      <input placeholder="Name" value={form.name} onInput={(e) => setForm({ ...form, name: e.currentTarget.value })} />
+      <input aria-label="Name" placeholder="Name" value={form.name} onInput={(e) => setForm({ ...form, name: e.currentTarget.value })} />
       <div class="bar">
-        <select value={form.muscle} onChange={(e) => setForm({ ...form, muscle: e.currentTarget.value })}>
+        <select aria-label="Muscle" value={form.muscle} onChange={(e) => setForm({ ...form, muscle: e.currentTarget.value })}>
           {MUSCLES.map((m) => <option>{m}</option>)}
         </select>
         <button class="pri" onClick={save}>{isNew ? 'Add' : 'Save'}</button>
@@ -129,7 +129,7 @@ export function Picker({ onPick, onCancel }: { onPick: (e: Exercise) => void; on
   const recent = recentIds.flatMap((id) => byId.get(id) ?? []).slice(0, 10).filter(ok)
   const rows = (l: Exercise[]) => l.map((e) => <PickRow key={e.id} e={e} onPick={onPick} />)
   return (
-    <Sheet label="Add Exercise">
+    <Sheet label="Add Exercise" onClose={onCancel}>
       <div class="hdr bar3">
         <PillAction onClick={onCancel}>Cancel</PillAction>
         <h1>Add Exercise</h1>

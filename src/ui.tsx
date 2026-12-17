@@ -94,13 +94,19 @@ export function Menu({ label = 'More', text, items }: { label?: string; text?: s
 }
 
 /** Full-screen layer above tab bar and banners; page behind does not scroll. */
-export function Sheet({ children, label }: { children: ComponentChildren; label: string }) {
+export function Sheet({ children, label, onClose }: { children: ComponentChildren; label: string; onClose?: () => void }) {
+  const root = useRef<HTMLDivElement>(null)
+  const close = useRef(onClose)
+  close.current = onClose
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
+    if (!root.current?.contains(document.activeElement)) root.current?.focus({ preventScroll: true })
+    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') close.current?.() }
+    addEventListener('keydown', esc)
+    return () => { document.body.style.overflow = prev; removeEventListener('keydown', esc) }
   }, [])
-  return <div class="sheet" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+  return <div class="sheet" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}>{children}</div>
 }
 
 const REVEAL = 88

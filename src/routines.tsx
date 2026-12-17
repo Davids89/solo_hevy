@@ -108,7 +108,7 @@ function Editor({ id }: { id: string }) {
   const addBtn = <button class="pri" onClick={() => setPicking(true)}><Icon name="plus" size={20} /> Add exercise</button>
 
   return (
-    <Sheet label={isNew ? 'Create Routine' : 'Edit Routine'}>
+    <Sheet label={isNew ? 'Create Routine' : 'Edit Routine'} onClose={picking ? undefined : cancel}>
       <Header
         title={isNew ? 'Create Routine' : 'Edit Routine'}
         left={<button class="pill ghost" onClick={cancel}>Cancel</button>}
