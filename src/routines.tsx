@@ -3,7 +3,7 @@ import { dbp, uid } from './db.ts'
 import { cleanNum, toNum, type Routine } from './logic.ts'
 import { Picker, Thumb, useExercises } from './exercises.tsx'
 import { startWorkout } from './workout.tsx'
-import { EmptyState, Header, Icon, Menu } from './ui.tsx'
+import { EmptyState, Header, Icon, Menu, Sheet, SwipeRow } from './ui.tsx'
 
 export function Routines({ id }: { id?: string }) {
   return id ? <Editor id={id} /> : <List />
@@ -57,36 +57,40 @@ function Editor({ id }: { id: string }) {
   const isNew = id === 'new'
   const [list] = useExercises()
   const [d, setD] = useState<Draft>({ name: '', items: [] })
+  const [init, setInit] = useState(JSON.stringify(d)) // snapshot to detect unsaved changes
   const [orig, setOrig] = useState<Routine>()
   const [picking, setPicking] = useState(false)
-  const [err, setErr] = useState('')
   const names = new Map(list.map((e) => [e.id, e.name]))
+  const dirty = JSON.stringify(d) !== init
+  const valid = d.name.trim() !== ''
 
   useEffect(() => {
     if (isNew) return
     dbp.then((db) => db.get('routines', id)).then((r) => {
       if (!r) return void (location.hash = '#/routines')
+      const draft: Draft = { name: r.name, items: r.items.map((i) => ({ exerciseId: i.exerciseId, sets: i.sets.map((s) => ({ reps: String(s.reps ?? ''), kg: String(s.kg ?? '') })) })) }
       setOrig(r)
-      setD({ name: r.name, items: r.items.map((i) => ({ exerciseId: i.exerciseId, sets: i.sets.map((s) => ({ reps: String(s.reps ?? ''), kg: String(s.kg ?? '') })) })) })
+      setD(draft)
+      setInit(JSON.stringify(draft))
     })
   }, [id])
 
   const setItem = (i: number, f: (it: Draft['items'][0]) => Draft['items'][0]) =>
     setD({ ...d, items: d.items.map((it, j) => (j === i ? f(it) : it)) })
+  const setSet = (i: number, k: number, p: Partial<{ reps: string; kg: string }>) =>
+    setItem(i, (x) => ({ ...x, sets: x.sets.map((y, m) => (m === k ? { ...y, ...p } : y)) }))
+  const delSet = (i: number, k: number) => setItem(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))
   const move = (i: number, by: number) => {
     const items = [...d.items]
-    const j = i + by
-    if (j < 0 || j >= items.length) return
-    ;[items[i], items[j]] = [items[j], items[i]]
+    ;[items[i], items[i + by]] = [items[i + by], items[i]]
     setD({ ...d, items })
   }
   async function save() {
-    const name = d.name.trim()
-    if (!name) return setErr('Name is required')
+    if (!valid) return
     const db = await dbp
     const order = orig?.order ?? (await db.getAll('routines')).reduce((m, r) => Math.max(m, r.order + 1), 0)
     const r: Routine = {
-      id: orig?.id ?? uid(), name, order,
+      id: orig?.id ?? uid(), name: d.name.trim(), order,
       items: d.items.map((it) => ({ exerciseId: it.exerciseId, sets: it.sets.map((s) => ({ reps: toNum(s.reps), kg: toNum(s.kg) })) })),
     }
     await db.put('routines', r)
@@ -97,33 +101,53 @@ function Editor({ id }: { id: string }) {
     await (await dbp).delete('routines', id)
     location.hash = '#/routines'
   }
+  const cancel = () => {
+    if (dirty && !confirm('Discard changes?')) return
+    location.hash = '#/routines'
+  }
+  const addBtn = <button class="pri" onClick={() => setPicking(true)}><Icon name="plus" size={20} /> Add exercise</button>
 
   return (
-    <>
-      <h1>{isNew ? 'New routine' : 'Edit routine'}</h1>
-      <input placeholder="Routine name" value={d.name} onInput={(e) => setD({ ...d, name: e.currentTarget.value })} />
-      {err && <div class="err">{err}</div>}
-      {d.items.map((it, i) => (
-        <div class="card" key={i}>
-          <header>
-            <Thumb id={it.exerciseId} name={names.get(it.exerciseId) ?? '?'} />
-            <h2>{names.get(it.exerciseId) ?? '?'}</h2>
-            <button onClick={() => move(i, -1)}>↑</button>
-            <button onClick={() => move(i, 1)}>↓</button>
-            <button class="bad" onClick={() => setD({ ...d, items: d.items.filter((_, j) => j !== i) })}>✕</button>
-          </header>
-          {it.sets.map((s, k) => (
-            <div class="set" style="grid-template-columns:28px 1fr 1fr 44px" key={k}>
-              <span class="dim">{k + 1}</span>
-              <input placeholder="kg" inputMode="decimal" value={s.kg} onInput={(e) => setItem(i, (x) => ({ ...x, sets: x.sets.map((y, m) => (m === k ? { ...y, kg: cleanNum(e.currentTarget.value, true) } : y)) }))} />
-              <input placeholder="reps" inputMode="numeric" value={s.reps} onInput={(e) => setItem(i, (x) => ({ ...x, sets: x.sets.map((y, m) => (m === k ? { ...y, reps: cleanNum(e.currentTarget.value, false) } : y)) }))} />
-              <button class="bad" onClick={() => setItem(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>−</button>
-            </div>
-          ))}
-          <button onClick={() => setItem(i, (x) => ({ ...x, sets: [...x.sets, { reps: '', kg: '' }] }))}>+ Set</button>
-        </div>
-      ))}
-      {picking ? (
+    <Sheet label={isNew ? 'Create Routine' : 'Edit Routine'}>
+      <Header
+        title={isNew ? 'Create Routine' : 'Edit Routine'}
+        left={<button class="pill ghost" onClick={cancel}>Cancel</button>}
+        right={
+          <>
+            <button class="pill" disabled={!valid} onClick={save}>Save</button>
+            {!isNew && <Menu label="Routine options" items={[{ label: 'Delete routine', onClick: del }]} />}
+          </>
+        }
+      />
+      <input class="rtitle" aria-label="Routine title" placeholder="Routine title" autoFocus={isNew} value={d.name} onInput={(e) => setD({ ...d, name: e.currentTarget.value })} />
+      {d.items.length === 0 && <EmptyState title="Get started" text="Get started by adding an exercise to your routine." />}
+      {d.items.map((it, i) => {
+        const name = names.get(it.exerciseId) ?? '?'
+        return (
+          <div class="card" key={i}>
+            <header>
+              <Thumb id={it.exerciseId} name={name} />
+              <h2 class="wname">{name}</h2>
+              <Menu label={`Options for ${name}`} items={[
+                ...(i > 0 ? [{ label: 'Move up', onClick: () => move(i, -1) }] : []),
+                ...(i < d.items.length - 1 ? [{ label: 'Move down', onClick: () => move(i, 1) }] : []),
+                { label: 'Remove', onClick: () => setD({ ...d, items: d.items.filter((_, j) => j !== i) }) },
+              ]} />
+            </header>
+            <div class="wset rset whead dim"><span>SET</span><span>KG</span><span>REPS</span></div>
+            {it.sets.map((s, k) => (
+              <SwipeRow class="wset rset" key={k} onDelete={() => delSet(i, k)}>
+                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => delSet(i, k) }]} />
+                <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(e) => setSet(i, k, { kg: cleanNum(e.currentTarget.value, true) })} />
+                <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(e) => setSet(i, k, { reps: cleanNum(e.currentTarget.value, false) })} />
+              </SwipeRow>
+            ))}
+            <button class="wadd" onClick={() => setItem(i, (x) => ({ ...x, sets: [...x.sets, { reps: '', kg: '' }] }))}>+ Add Set</button>
+          </div>
+        )
+      })}
+      <div class="wacts col">{addBtn}</div>
+      {picking && (
         <Picker
           onCancel={() => setPicking(false)}
           onPick={(e) => {
@@ -131,14 +155,7 @@ function Editor({ id }: { id: string }) {
             setPicking(false)
           }}
         />
-      ) : (
-        <div class="bar"><button onClick={() => setPicking(true)}>+ Add exercise</button></div>
       )}
-      <div class="bar">
-        <button class="pri" onClick={save}>Save</button>
-        <button onClick={() => (location.hash = '#/routines')}>Cancel</button>
-        {!isNew && <button class="bad" onClick={del}>Delete</button>}
-      </div>
-    </>
+    </Sheet>
   )
 }

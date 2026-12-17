@@ -123,3 +123,11 @@ main.withbar { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88p
 .minibar .mdim { color:var(--dim); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .minibar button { flex:none; width:48px; min-height:48px; padding:0; background:none; border:0; color:var(--bad); display:flex; align-items:center; justify-content:center }
 .xrow { content-visibility:visible }
+
+.pill.ghost { background:var(--card); border-color:var(--card); color:var(--acc-text) }
+.rtitle { font-size:24px; font-weight:600; background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:12px 0; margin-bottom:8px; min-height:48px }
+.rtitle:focus { outline:none; border-bottom:2px solid var(--acc) }
+.rset { grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) }
+.menu:has(.wnum) ul { left:0; right:auto }
+.hdr.bar3 { gap:4px }
+.hdr.bar3 .pill { padding:6px 8px }
