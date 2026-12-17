@@ -2,19 +2,24 @@ import { useEffect, useState } from 'preact/hooks'
 import { clearActive, dbp, finishActive, getActive, saveActive, uid } from './db.ts'
 import { buildActive, cleanNum, collectLast, finishWorkout, fmtKg, fmtLive, setCount, volume, type Active, type Routine, type Workout as W } from './logic.ts'
 import { Picker, Thumb } from './exercises.tsx'
-import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, StatBlock } from './ui.tsx'
+import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, StatBlock, SwipeRow } from './ui.tsx'
+
+/** Sets of the most recent finished workout per exercise id. */
+async function loadLast(ids: string[]) {
+  const db = await dbp
+  // newest-first cursor over the startedAt index
+  const iter = (async function* () {
+    for await (const c of db.transaction('workouts').store.index('startedAt').iterate(null, 'prev')) yield c.value as W
+  })()
+  return collectLast(iter, ids)
+}
 
 /** Starts a workout (or just returns to the one in progress). */
 export async function startWorkout(routine?: Routine) {
   if (!(await getActive())) {
     const db = await dbp
-    const ids = routine?.items.map((i) => i.exerciseId) ?? []
     const names = new Map((await db.getAll('exercises')).map((e) => [e.id, e.name]))
-    // newest-first cursor over the startedAt index
-    const iter = (async function* () {
-      for await (const c of db.transaction('workouts').store.index('startedAt').iterate(null, 'prev')) yield c.value as W
-    })()
-    const last = await collectLast(iter, ids)
+    const last = await loadLast(routine?.items.map((i) => i.exerciseId) ?? [])
     await saveActive(buildActive(routine, names, last, Date.now(), uid()))
   }
   location.hash = '#/workout'
@@ -24,6 +29,7 @@ export function Workout() {
   const [a, setA] = useState<Active>()
   const [picking, setPicking] = useState(false)
   const [msg, setMsg] = useState('')
+  const [last, setLast] = useState(new Map<string, { kg: number; reps: number }[]>())
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -32,6 +38,10 @@ export function Workout() {
   useEffect(() => {
     getActive().then((x) => (x ? setA(x) : void (location.hash = '#/history')))
   }, [])
+  const idKey = a?.exercises.map((e) => e.exerciseId).join()
+  useEffect(() => {
+    if (idKey) loadLast(idKey.split(',')).then(setLast)
+  }, [idKey])
   if (!a) return null
 
   // Every edit goes straight to IndexedDB (no debounce, iOS may kill the app silently).
@@ -88,16 +98,19 @@ export function Workout() {
             <h2 class="wname">{e.name}</h2>
             <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) })) }]} />
           </header>
-          <div class="wset whead dim"><span>SET</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span><span /></div>
-          {e.sets.map((s, k) => (
-            <div class={`wset ${s.done ? 'done' : ''}`} key={k}>
-              <span class="wnum">{k + 1}</span>
-              <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
-              <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
-              <button class="wck" aria-label={`Set ${k + 1} done`} aria-pressed={s.done} onClick={() => setSet(i, k, { done: !s.done })}><Icon name="check" /></button>
-              <button class="bad" aria-label={`Delete set ${k + 1}`} onClick={() => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>−</button>
-            </div>
-          ))}
+          <div class="wset whead dim"><span>SET</span><span>PREVIOUS</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span></div>
+          {e.sets.map((s, k) => {
+            const p = last.get(e.exerciseId)?.[k]
+            return (
+              <SwipeRow class={`wset ${s.done ? 'done' : ''}`} key={k} onDelete={() => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>
+                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) })) }]} />
+                <span class="wprev dim">{p ? `${p.kg} kg x ${p.reps}` : '-'}</span>
+                <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
+                <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
+                <button class="wck" aria-label={`Set ${k + 1} done`} aria-pressed={s.done} onClick={() => setSet(i, k, { done: !s.done })}><Icon name="check" /></button>
+              </SwipeRow>
+            )
+          })}
           <button class="wadd" onClick={() => setEx(i, (x) => {
             const p = x.sets[x.sets.length - 1]
             return { ...x, sets: [...x.sets, { kg: p?.kg ?? '', reps: p?.reps ?? '', done: false }] }

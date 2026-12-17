@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, loadPhotos, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
 import { fitSize, PHOTO_MAX_BYTES, recentExercises, type Exercise } from './logic.ts'
-import { Icon, PillAction, Sheet } from './ui.tsx'
+import { Header, Icon, Menu, PillAction, RoundButton, Sheet } from './ui.tsx'
 import { CREDITS } from './credits.ts'
 
 const HAS_IMG = new Set(CREDITS.map((c) => c.id))
@@ -64,16 +64,6 @@ export function Lightbox() {
     return () => removeEventListener('zoom', f)
   }, [])
   return url ? <img class="zoom" src={url} alt="" onClick={() => setUrl('')} /> : null
-}
-
-function ExRow({ e, onClick, children }: { e: Exercise; onClick?: () => void; children?: any }) {
-  return (
-    <div class="row" onClick={onClick}>
-      <Thumb id={e.id} name={e.name} />
-      <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
-      {children}
-    </div>
-  )
 }
 
 export function useExercises() {
@@ -208,27 +198,32 @@ export function Exercises() {
     }
   }
 
+  const shown = list.filter((e) => match(e, q))
   return (
     <>
-      <h1>Exercises</h1>
+      <Header title="Exercises" left={<RoundButton label="Back" icon="chevron-left" onClick={() => { location.hash = '#/profile' }} />} right={<PillAction onClick={() => open(null)}>New</PillAction>} />
       <input ref={file} type="file" accept="image/*" hidden onChange={onPhoto} />
       {msg && <div class="err">{msg}</div>}
       {form ? (
         <ExerciseForm key={form.id} start={form} isNew={isNew} list={list} onSaved={() => { setForm(null); reload() }} onCancel={() => setForm(null)} />
       ) : (
-        <div class="bar">
-          <input placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
-          <button class="pri" onClick={() => open(null)}>New</button>
-        </div>
+        <input type="search" aria-label="Search exercise" placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       )}
-      {list.filter((e) => match(e, q)).map((e) => (
-        <ExRow key={e.id} e={e}>
-          <button onClick={() => { target.current = e.id; file.current!.click() }}>Photo</button>
-          {photos.has(e.id) && <button onClick={() => setPhoto(e.id)}>Remove photo</button>}
-          {!e.builtin && <button onClick={() => open(e)}>Edit</button>}
-          {!e.builtin && <button class="bad" onClick={() => del(e)}>Delete</button>}
-        </ExRow>
+      {shown.map((e) => (
+        <div class="row xrow" key={e.id}>
+          <Thumb id={e.id} name={e.name} size={56} />
+          <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
+          <Menu
+            label={`Options for ${e.name}`}
+            items={[
+              { label: 'Photo', onClick: () => { target.current = e.id; file.current!.click() } },
+              ...(photos.has(e.id) ? [{ label: 'Remove photo', onClick: () => void setPhoto(e.id) }] : []),
+              ...(e.builtin ? [] : [{ label: 'Edit', onClick: () => open(e) }, { label: 'Delete', onClick: () => void del(e) }]),
+            ]}
+          />
+        </div>
       ))}
+      {!shown.length && q.trim() && <div class="empty"><p>No exercises match '{q.trim()}'</p></div>}
     </>
   )
 }

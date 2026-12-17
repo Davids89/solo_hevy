@@ -63,7 +63,7 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
 }
 
 /** Kebab button + list of actions. Escape / tap outside / Tab away closes; focus returns to the kebab on Escape and on pick. */
-export function Menu({ label = 'More', items }: { label?: string; items: { label: string; onClick: () => void }[] }) {
+export function Menu({ label = 'More', text, items }: { label?: string; text?: string; items: { label: string; onClick: () => void }[] }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const kebab = useRef<HTMLButtonElement>(null)
@@ -81,7 +81,7 @@ export function Menu({ label = 'More', items }: { label?: string; items: { label
       onKeyDown={(ev) => { if (ev.key === 'Escape' && open) { ev.stopPropagation(); shut() } }}
       onFocusOut={(ev) => { if (open && !root.current?.contains(ev.relatedTarget as Node | null)) setOpen(false) }}
     >
-      <button ref={kebab} class="round" aria-label={label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" /></button>
+      <button ref={kebab} class={text ? 'wnum' : 'round'} aria-label={label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>{text ?? <Icon name="more" />}</button>
       {open && (
         <ul>
           {items.map((it) => (
@@ -101,4 +101,55 @@ export function Sheet({ children, label }: { children: ComponentChildren; label:
     return () => { document.body.style.overflow = prev }
   }, [])
   return <div class="sheet" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+}
+
+const REVEAL = 88
+
+/** Row that slides left to reveal a red Delete. Needs a clear horizontal move (so vertical scroll never triggers it); tapping elsewhere closes it. */
+export function SwipeRow({ children, onDelete, class: cls = '' }: { children: ComponentChildren; onDelete: () => void; class?: string }) {
+  const [open, setOpen] = useState(false)
+  const [dx, setDx] = useState<number>()
+  const root = useRef<HTMLDivElement>(null)
+  const start = useRef<{ x: number; y: number; from: number; id: number; drag: boolean } | undefined>(undefined)
+  useEffect(() => {
+    if (!open) return
+    const close = (ev: Event) => { if (!root.current?.contains(ev.target as Node)) setOpen(false) }
+    addEventListener('pointerdown', close)
+    return () => removeEventListener('pointerdown', close)
+  }, [open])
+  const base = open ? -REVEAL : 0
+  const x = dx ?? base
+  return (
+    <div class="swipe" ref={root}>
+      <button class="swipe-del" tabIndex={open ? 0 : -1} aria-hidden={!open} onClick={() => { setOpen(false); setDx(undefined); onDelete() }}>Delete</button>
+      <div
+        class={`swipe-in ${cls} ${dx === undefined ? 'settle' : ''}`}
+        style={{ transform: `translateX(${x}px)` }}
+        onPointerDown={(ev) => { if (start.current) return; start.current = { x: ev.clientX, y: ev.clientY, from: base, id: ev.pointerId, drag: false } }}
+        onPointerMove={(ev) => {
+          const s = start.current
+          if (!s || s.id !== ev.pointerId) return
+          const mx = ev.clientX - s.x
+          if (!s.drag) {
+            // ponytail: 12px and clearly more horizontal than vertical; tune if it feels twitchy
+            if (Math.abs(mx) < 12 || Math.abs(mx) < 2 * Math.abs(ev.clientY - s.y)) return
+            s.drag = true
+            ev.currentTarget.setPointerCapture(s.id)
+          }
+          setDx(Math.max(-REVEAL, Math.min(0, s.from + mx)))
+        }}
+        onPointerUp={(ev) => {
+          const s = start.current
+          if (s && s.id !== ev.pointerId) return
+          start.current = undefined
+          if (s?.drag && dx !== undefined) setOpen(dx < -REVEAL / 2)
+          setDx(undefined)
+        }}
+        onPointerLeave={() => { if (!start.current?.drag) start.current = undefined }}
+        onPointerCancel={() => { start.current = undefined; setDx(undefined) }}
+      >
+        {children}
+      </div>
+    </div>
+  )
 }

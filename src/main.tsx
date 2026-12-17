@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { registerSW } from 'virtual:pwa-register'
-import { getActive, getMeta, setMeta } from './db.ts'
+import { clearActive, getActive, getMeta, setMeta } from './db.ts'
 import { Exercises, Lightbox } from './exercises.tsx'
 import { Routines } from './routines.tsx'
 import { Workout } from './workout.tsx'
@@ -9,6 +9,7 @@ import { History } from './history.tsx'
 import { Settings } from './settings.tsx'
 import { Profile } from './profile.tsx'
 import { Icon, type IconName } from './ui.tsx'
+import { fmtLive, type Active } from './logic.ts'
 import './style.css'
 
 const standalone = matchMedia('(display-mode: standalone)').matches
@@ -27,6 +28,37 @@ async function askPersist() {
   const ok = (await navigator.storage?.persist?.()) ?? false
   await setMeta('persistAsked', true)
   await setMeta('persisted', ok)
+}
+
+// Floating pill for the open workout. Owns the 1s tick so only it re-renders.
+function MiniBar({ lifted, onDiscard }: { lifted: boolean; onDiscard: () => void }) {
+  const [a, setA] = useState<Active | null>(null)
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    getActive().then((x) => setA(x ?? null))
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  if (!a) return null
+  const n = a.exercises.length
+  async function discard() {
+    if (!confirm('Discard this workout? Nothing will be saved.')) return
+    await clearActive()
+    onDiscard()
+  }
+  return (
+    <div class={'minibar' + (lifted ? ' lifted' : '')}>
+      <a href="#/workout">
+        <span class="dot" />
+        <b>Workout</b>
+        <span class="mtime">{fmtLive(now - a.startedAt)}</span>
+        <span class="mdim">{n ? `${n} exercise${n > 1 ? 's' : ''}` : 'No exercise'}</span>
+      </a>
+      <button aria-label="Discard workout" onClick={discard}>
+        <Icon name="trash" />
+      </button>
+    </div>
+  )
 }
 
 function App() {
@@ -72,13 +104,11 @@ function App() {
           Update available. <button onClick={update}>Update now</button> (reloads the page)
         </div>
       )}
-      {busy && page !== 'workout' && (
-        <a class="banner" href="#/workout">Workout in progress: tap to return</a>
-      )}
-      <main>
+      <main class={busy && page !== 'workout' ? 'withbar' : ''}>
         {page === 'workout' ? <Workout /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : page === 'profile' ? <Profile /> : <History id={arg} />}
       </main>
       <Lightbox />
+      {busy && page !== 'workout' && <MiniBar lifted={showTabs} onDiscard={() => setBusy(false)} />}
       {showTabs && (
         <nav>
           {nav('history', 'Home', 'home')}
