@@ -164,3 +164,59 @@ export const dateStr = (t: number | Date) => {
 export function backupDue(hasWorkouts: boolean, lastBackupAt: number | undefined, now: number): boolean {
   return hasWorkouts && (lastBackupAt === undefined || now - lastBackupAt > 7 * 864e5)
 }
+
+type AnySet = { reps: number | string; kg: number | string; done?: boolean }
+const num = (v: number | string) => (typeof v === 'number' ? v : toNum(v)) ?? 0
+const doneSets = (w: { exercises: { sets: AnySet[] }[] }) =>
+  w.exercises.flatMap((e) => e.sets).filter((s) => s.done !== false) // finished sets have no `done`: all count
+
+/** Sum of kg x reps of done sets (finished or active workout); invalid strings count as 0. */
+export const volume = (w: { exercises: { sets: AnySet[] }[] }) => doneSets(w).reduce((a, s) => a + num(s.kg) * num(s.reps), 0)
+/** Number of done sets. */
+export const setCount = (w: { exercises: { sets: AnySet[] }[] }) => doneSets(w).length
+
+/** Live duration: `6s`, `59s`, `12m`, `1h 05m`. */
+export function fmtLive(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad(m % 60)}m`
+}
+
+/** Finished-workout duration: `45min`, `1h 10min`. */
+export function fmtDuration(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60000))
+  return m < 60 ? `${m}min` : `${Math.floor(m / 60)}h ${pad(m % 60)}min`
+}
+
+/** `4.311 kg` in es-ES (grouping forced: es drops it for 4 digits). */
+export const fmtKg = (kg: number, locale?: string) =>
+  `${new Intl.NumberFormat(locale, { useGrouping: 'always', maximumFractionDigits: 1 }).format(kg)} kg`
+
+/** Relative ("today", "yesterday", "5 days ago") under 7 calendar days, else a locale date. */
+export function fmtRelDate(t: number, now: number, locale?: string): string {
+  const day = (x: number) => { const d = new Date(x); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) }
+  const days = Math.round((day(now) - day(t)) / 864e5)
+  if (days >= 0 && days < 7) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day')
+  return new Date(t).toLocaleDateString(locale)
+}
+
+/** Distinct exercise ids, most recently used first (workouts newest first). */
+export function recentExercises(newestFirst: Workout[], limit = 10): string[] {
+  const ids = new Set<string>()
+  for (const w of newestFirst) for (const e of w.exercises) ids.add(e.exerciseId)
+  return [...ids].slice(0, limit)
+}
+
+/** Totals since Monday 00:00 local, plus the all-time workout count. */
+export function weekSummary(workouts: Workout[], now: number) {
+  const d = new Date(now)
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime()
+  const week = workouts.filter((w) => w.startedAt >= start && w.startedAt <= now)
+  return {
+    workouts: week.length,
+    ms: week.reduce((a, w) => a + (w.endedAt - w.startedAt), 0),
+    volume: week.reduce((a, w) => a + volume(w), 0),
+    total: workouts.length,
+  }
+}

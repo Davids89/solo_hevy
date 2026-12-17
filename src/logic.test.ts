@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue } from './logic.ts'
+import { fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary } from './logic.ts'
 import type { Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
@@ -89,4 +89,68 @@ test('fitSize: long side <= 800, keeps ratio, no upscale', () => {
   assert.deepEqual(fitSize(3000, 4000), { w: 600, h: 800 })
   assert.deepEqual(fitSize(400, 300), { w: 400, h: 300 })
   assert.deepEqual(fitSize(10000, 1), { w: 800, h: 1 })
+})
+
+test('volume and set count: done sets only, junk = 0', () => {
+  const act = { exercises: [{ sets: [
+    { reps: '10', kg: '50,5', done: true }, { reps: '5', kg: '100', done: false }, { reps: '', kg: 'x', done: true },
+  ] }] }
+  assert.equal(volume(act), 505)
+  assert.equal(setCount(act), 2)
+  assert.equal(volume(w('1', 0, 'a', 8, 60)), 480)
+  assert.equal(setCount(w('1', 0, 'a', 8, 60)), 1)
+  assert.equal(volume({ exercises: [] }), 0)
+  assert.equal(setCount({ exercises: [] }), 0)
+})
+
+test('formats: duration, kg', () => {
+  assert.deepEqual([6e3, 59e3, 12 * 6e4, 65 * 6e4, 0].map(fmtLive), ['6s', '59s', '12m', '1h 05m', '0s'])
+  assert.deepEqual([45 * 6e4, 70 * 6e4, 0].map(fmtDuration), ['45min', '1h 10min', '0min'])
+  assert.equal(fmtKg(4311, 'es-ES'), '4.311 kg')
+  assert.equal(fmtKg(0, 'es-ES'), '0 kg')
+})
+
+test('relative date under 7 days, else locale date', () => {
+  const now = new Date(2026, 5, 15, 10).getTime() // Mon 15 Jun 2026
+  const at = (day: number, h = 23) => new Date(2026, 5, day, h).getTime()
+  assert.equal(fmtRelDate(at(15, 1), now, 'en'), 'today')
+  assert.equal(fmtRelDate(at(14), now, 'en'), 'yesterday')
+  assert.equal(fmtRelDate(at(10), now, 'en'), '5 days ago')
+  assert.equal(fmtRelDate(at(8), now, 'en'), new Date(at(8)).toLocaleDateString('en'))
+})
+
+test('recent exercises: distinct, newest first, limited', () => {
+  const ws = [w('3', 3, 'a', 1, 1), w('2', 2, 'b', 1, 1), w('1', 1, 'a', 1, 1)]
+  assert.deepEqual(recentExercises(ws), ['a', 'b'])
+  assert.deepEqual(recentExercises(ws, 1), ['a'])
+  assert.deepEqual(recentExercises([]), [])
+})
+
+test('week summary: starts Monday local', () => {
+  const now = new Date(2026, 5, 17, 12).getTime() // Wed
+  const mk = (id: string, d: number, h: number, mins: number): Workout => {
+    const t = new Date(2026, 5, d, h).getTime()
+    return { ...w(id, t, 'a', 10, 10), endedAt: t + mins * 6e4 }
+  }
+  const s = weekSummary([mk('1', 17, 9, 30), mk('2', 15, 0, 60), mk('3', 14, 23, 99)], now) // Sun is last week
+  assert.deepEqual(s, { workouts: 2, ms: 90 * 6e4, volume: 200, total: 3 })
+  assert.deepEqual(weekSummary([], now), { workouts: 0, ms: 0, volume: 0, total: 0 })
+})
+
+test('edge: boundaries', () => {
+  assert.deepEqual([59999, 60e3, 3599e3, 3600e3, -5].map(fmtLive), ['59s', '1m', '59m', '1h 00m', '0s'])
+  assert.deepEqual([29e3, 30e3, 59 * 6e4, 3599e3, 60 * 6e4].map(fmtDuration), ['0min', '1min', '59min', '1h 00min', '1h 00min'])
+  assert.equal(fmtKg(1234567.89, 'es-ES'), '1.234.567,9 kg')
+  const now = new Date(2026, 5, 15, 10).getTime()
+  const at = (day: number, h = 12) => new Date(2026, 5, day, h).getTime()
+  assert.equal(fmtRelDate(at(9, 0), now, 'en'), '6 days ago')
+  assert.equal(fmtRelDate(at(8, 23), now, 'en'), new Date(at(8, 23)).toLocaleDateString('en'))
+  assert.equal(fmtRelDate(at(16), now, 'en'), new Date(at(16)).toLocaleDateString('en')) // future
+  const a = { exercises: [{ sets: [{ reps: '-5', kg: '10', done: true }, { reps: '1e3', kg: 'abc', done: true }] }] }
+  assert.equal(volume(a), 50) // toNum strips sign: '-5' -> 5, same as finishWorkout
+  const mon = new Date(2026, 5, 15, 0, 0).getTime(), sun = new Date(2026, 5, 14, 23, 59).getTime()
+  const mk = (id: string, t: number): Workout => ({ ...w(id, t, 'a', 1, 1), endedAt: t + 6e4 })
+  assert.equal(weekSummary([mk('1', mon), mk('2', sun)], mon + 1).workouts, 1) // Monday now
+  assert.equal(weekSummary([mk('1', sun)], new Date(2026, 5, 21, 23, 59).getTime()).workouts, 0) // Sunday now, week of 15th
+  assert.equal(weekSummary([mk('1', mon)], new Date(2026, 5, 21, 23, 59).getTime()).workouts, 1)
 })

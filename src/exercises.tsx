@@ -9,7 +9,7 @@ const src = (id: string) => `${import.meta.env.BASE_URL}exercises/${id}.webp`
 loadPhotos()
 
 /** Thumbnail: my photo if any, else the built-in's bundled image, else the name's initial. Tap = full screen (see Lightbox). */
-export function Thumb({ id, name }: { id: string; name: string }) {
+export function Thumb({ id, name, size = 40 }: { id: string; name: string; size?: 40 | 44 | 56 }) {
   const [, tick] = useState(0)
   useEffect(() => {
     const f = () => tick((n) => n + 1)
@@ -17,8 +17,8 @@ export function Thumb({ id, name }: { id: string; name: string }) {
     return () => removeEventListener('photos', f)
   }, [])
   const url = photos.get(id) ?? (HAS_IMG.has(id) ? src(id) : '')
-  if (!url) return <span class="thumb" onClick={(ev) => ev.stopPropagation()}>{(name.trim()[0] ?? '?').toUpperCase()}</span>
-  return <img class="thumb" src={url} alt="" onClick={(ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('zoom', { detail: url })) }} />
+  if (!url) return <span class="thumb" style={{ '--s': size + 'px' }} onClick={(ev) => ev.stopPropagation()}>{(name.trim()[0] ?? '?').toUpperCase()}</span>
+  return <img class="thumb" style={{ '--s': size + 'px' }} src={url} alt="" onClick={(ev) => { ev.stopPropagation(); dispatchEvent(new CustomEvent('zoom', { detail: url })) }} />
 }
 
 /** Picked file -> JPEG data URL, <= 800 px, <= 200 KB. Throws if it is not a readable image. */
