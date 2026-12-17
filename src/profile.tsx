@@ -1,0 +1,37 @@
+import { useEffect, useState } from 'preact/hooks'
+import { dbp, getMeta } from './db.ts'
+import { backupDue, fmtDuration, fmtKg, weekSummary } from './logic.ts'
+import { Header, RoundButton, StatBlock } from './ui.tsx'
+
+export function Profile() {
+  const [s, setS] = useState({ workouts: 0, ms: 0, volume: 0, total: 0 })
+  const [last, setLast] = useState<number>()
+  const [due, setDue] = useState(false)
+  useEffect(() => {
+    ;(async () => {
+      const all = await (await dbp).getAll('workouts')
+      const lastAt = await getMeta<number>('lastBackupAt')
+      setS(weekSummary(all, Date.now()))
+      setLast(lastAt)
+      setDue(backupDue(all.length > 0, lastAt, Date.now()))
+    })()
+  }, [])
+  return (
+    <>
+      <Header title="Profile" right={<RoundButton label="Settings" icon="gear" onClick={() => (location.hash = '#/settings')} />} />
+      <div class="card summary">
+        <StatBlock label="Total workouts" value={s.total} />
+        <StatBlock label="Workouts this week" value={s.workouts} />
+        <StatBlock label="Time this week" value={fmtDuration(s.ms)} />
+        <StatBlock label="Volume this week" value={fmtKg(s.volume)} />
+      </div>
+      <div class="tiles">
+        <a class="tile" href="#/exercises">Exercises</a>
+        <a class="tile" href="#/settings">
+          Backup
+          <small class={due ? 'warn' : 'dim'}>{due ? 'Backup overdue. ' : ''}{last ? `Last export: ${new Date(last).toLocaleDateString()}` : 'Never exported'}</small>
+        </a>
+      </div>
+    </>
+  )
+}

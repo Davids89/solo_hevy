@@ -7,6 +7,8 @@ import { Routines } from './routines.tsx'
 import { Workout } from './workout.tsx'
 import { History } from './history.tsx'
 import { Settings } from './settings.tsx'
+import { Profile } from './profile.tsx'
+import { Icon, type IconName } from './ui.tsx'
 import './style.css'
 
 const standalone = matchMedia('(display-mode: standalone)').matches
@@ -50,8 +52,13 @@ function App() {
 
   if (!ready) return null
   const [, page = 'history', arg] = hash.split('/')
-  const nav = (p: string, label: string) => (
-    <a href={`#/${p}`} class={page === p ? 'on' : ''}>{label}</a>
+  const tab = page === 'exercises' || page === 'settings' ? 'profile' : page === 'routines' || page === 'profile' ? page : page === 'workout' ? '' : 'history'
+  const showTabs = page !== 'workout' && !(page === 'routines' && arg)
+  const nav = (p: string, label: string, icon: IconName) => (
+    <a href={`#/${p}`} class={tab === p ? 'on' : ''} aria-current={tab === p ? 'page' : undefined}>
+      <Icon name={icon} />
+      {label}
+    </a>
   )
   return (
     <>
@@ -69,15 +76,16 @@ function App() {
         <a class="banner" href="#/workout">Workout in progress: tap to return</a>
       )}
       <main>
-        {page === 'workout' ? <Workout /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : <History id={arg} />}
+        {page === 'workout' ? <Workout /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : page === 'profile' ? <Profile /> : <History id={arg} />}
       </main>
       <Lightbox />
-      <nav>
-        {nav('history', 'History')}
-        {nav('routines', 'Routines')}
-        {nav('exercises', 'Exercises')}
-        {nav('settings', 'Settings')}
-      </nav>
+      {showTabs && (
+        <nav>
+          {nav('history', 'Home', 'home')}
+          {nav('routines', 'Workout', 'dumbbell')}
+          {nav('profile', 'Profile', 'person')}
+        </nav>
+      )}
     </>
   )
 }

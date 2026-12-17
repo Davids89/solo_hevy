@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks'
 import { clearActive, dbp, finishActive, getActive, saveActive, uid } from './db.ts'
-import { buildActive, cleanNum, collectLast, finishWorkout, type Active, type Routine, type Workout as W } from './logic.ts'
+import { buildActive, cleanNum, collectLast, finishWorkout, fmtKg, fmtLive, setCount, volume, type Active, type Routine, type Workout as W } from './logic.ts'
 import { Picker, Thumb } from './exercises.tsx'
+import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, StatBlock } from './ui.tsx'
 
 /** Starts a workout (or just returns to the one in progress). */
 export async function startWorkout(routine?: Routine) {
@@ -23,6 +24,11 @@ export function Workout() {
   const [a, setA] = useState<Active>()
   const [picking, setPicking] = useState(false)
   const [msg, setMsg] = useState('')
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
   useEffect(() => {
     getActive().then((x) => (x ? setA(x) : void (location.hash = '#/history')))
   }, [])
@@ -51,32 +57,55 @@ export function Workout() {
     location.hash = '#/history'
   }
 
+  const addBtn = <button class="pri" onClick={() => setPicking(true)}>+ Add Exercise</button>
+  const discardBtn = <button class="bad" onClick={discard}>Discard Workout</button>
+
   return (
     <>
-      <h1>{a.title}</h1>
+      <div class="wtop">
+        <Header
+          title={a.routineId ? a.title : 'Log Workout'}
+          left={<RoundButton label="Minimise workout" icon="chevron-down" onClick={() => void (location.hash = '#/history')} />}
+          right={<PillAction onClick={finish}>Finish</PillAction>}
+        />
+        <div class="wstats">
+          <span class="wdur"><StatBlock label="Duration" value={fmtLive(now - a.startedAt)} /></span>
+          <StatBlock label="Volume" value={fmtKg(volume(a))} />
+          <StatBlock label="Sets" value={setCount(a)} />
+        </div>
+      </div>
+      {msg && <div class="err">{msg}</div>}
+      {a.exercises.length === 0 && !picking && (
+        <>
+          <EmptyState title="Get started" text="Add an exercise to start your workout" />
+          <div class="wacts col">{addBtn}{discardBtn}</div>
+        </>
+      )}
       {a.exercises.map((e, i) => (
         <div class="card" key={i}>
           <header>
             <Thumb id={e.exerciseId} name={e.name} />
-            <h2>{e.name}</h2>
-            <button class="bad" onClick={() => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) }))}>✕</button>
+            <h2 class="wname">{e.name}</h2>
+            <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) })) }]} />
           </header>
+          <div class="wset whead dim"><span>SET</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span><span /></div>
           {e.sets.map((s, k) => (
-            <div class={`set ${s.done ? 'done' : ''}`} key={k}>
-              <span class="dim">{k + 1}</span>
-              <input placeholder="kg" inputMode="decimal" value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
-              <input placeholder="reps" inputMode="numeric" value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
-              <button class={s.done ? 'pri' : ''} onClick={() => setSet(i, k, { done: !s.done })}>✓</button>
-              <button class="bad" onClick={() => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>−</button>
+            <div class={`wset ${s.done ? 'done' : ''}`} key={k}>
+              <span class="wnum">{k + 1}</span>
+              <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
+              <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
+              <button class="wck" aria-label={`Set ${k + 1} done`} aria-pressed={s.done} onClick={() => setSet(i, k, { done: !s.done })}><Icon name="check" /></button>
+              <button class="bad" aria-label={`Delete set ${k + 1}`} onClick={() => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>−</button>
             </div>
           ))}
-          <button onClick={() => setEx(i, (x) => {
+          <button class="wadd" onClick={() => setEx(i, (x) => {
             const p = x.sets[x.sets.length - 1]
             return { ...x, sets: [...x.sets, { kg: p?.kg ?? '', reps: p?.reps ?? '', done: false }] }
-          })}>+ Set</button>
+          })}>+ Add Set</button>
         </div>
       ))}
-      {picking ? (
+      {a.exercises.length > 0 && <div class="wacts col">{addBtn}{discardBtn}</div>}
+      {picking && (
         <Picker
           onCancel={() => setPicking(false)}
           onPick={(x) => {
@@ -84,14 +113,7 @@ export function Workout() {
             setPicking(false)
           }}
         />
-      ) : (
-        <div class="bar"><button onClick={() => setPicking(true)}>+ Add exercise</button></div>
       )}
-      {msg && <div class="err">{msg}</div>}
-      <div class="bar">
-        <button class="pri" onClick={finish}>Finish</button>
-        <button class="bad" onClick={discard}>Discard</button>
-      </div>
     </>
   )
 }

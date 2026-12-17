@@ -26,10 +26,10 @@ export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   )
 }
 
-/** Large title (tabs) or, with `left`/`right`, a 3-slot bar. */
+/** Large title (tabs, optional right action) or, with `left`, a 3-slot bar. */
 export function Header({ title, left, right }: { title: string; left?: ComponentChildren; right?: ComponentChildren }) {
   return (
-    <div class={'hdr' + (left || right ? ' bar3' : '')}>
+    <div class={'hdr' + (left ? ' bar3' : '')}>
       {left}
       <h1>{title}</h1>
       {right}

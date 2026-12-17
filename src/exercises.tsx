@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, loadPhotos, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
-import { fitSize, PHOTO_MAX_BYTES, type Exercise } from './logic.ts'
+import { fitSize, PHOTO_MAX_BYTES, recentExercises, type Exercise } from './logic.ts'
+import { Icon, PillAction, Sheet } from './ui.tsx'
 import { CREDITS } from './credits.ts'
 
 const HAS_IMG = new Set(CREDITS.map((c) => c.id))
@@ -84,20 +85,89 @@ export function useExercises() {
 
 const match = (e: Exercise, q: string) => e.name.toLowerCase().includes(q.trim().toLowerCase())
 
-/** Search + tap to pick. Used by routines and workouts. */
-export function Picker({ onPick, onCancel }: { onPick: (e: Exercise) => void; onCancel: () => void }) {
-  const [list] = useExercises()
-  const [q, setQ] = useState('')
+/** Name + muscle form shared by the Picker and the Exercises screen. Validates, saves, then calls onSaved. */
+function ExerciseForm({ start, isNew, list, onSaved, onCancel }: { start: Exercise; isNew: boolean; list: Exercise[]; onSaved: (e: Exercise) => void; onCancel: () => void }) {
+  const [form, setForm] = useState(start)
+  const [err, setErr] = useState('')
+  async function save() {
+    const name = form.name.trim()
+    if (!name) return setErr('Name is required')
+    if (list.some((e) => e.id !== form.id && e.name.toLowerCase() === name.toLowerCase())) return setErr('An exercise with that name already exists')
+    const saved = { ...form, name }
+    await (await dbp).put('exercises', saved)
+    onSaved(saved)
+  }
   return (
     <div class="card">
+      <input placeholder="Name" value={form.name} onInput={(e) => setForm({ ...form, name: e.currentTarget.value })} />
       <div class="bar">
-        <input placeholder="Search exercise" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
-        <button onClick={onCancel}>Close</button>
+        <select value={form.muscle} onChange={(e) => setForm({ ...form, muscle: e.currentTarget.value })}>
+          {MUSCLES.map((m) => <option>{m}</option>)}
+        </select>
+        <button class="pri" onClick={save}>{isNew ? 'Add' : 'Save'}</button>
+        <button onClick={onCancel}>Cancel</button>
       </div>
-      {list.filter((e) => match(e, q)).map((e) => (
-        <ExRow key={e.id} e={e} onClick={() => onPick(e)} />
-      ))}
+      {err && <div class="err">{err}</div>}
     </div>
+  )
+}
+
+const blank = (name = ''): Exercise => ({ id: uid(), name, muscle: MUSCLES[0], builtin: false })
+
+function PickRow({ e, onPick }: { e: Exercise; onPick: (e: Exercise) => void }) {
+  return (
+    <div class="prow" role="button" tabIndex={0} onClick={() => onPick(e)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), onPick(e))}>
+      <Thumb id={e.id} name={e.name} size={56} />
+      <span class="grow">{e.name}<span class="dim">{e.muscle}</span></span>
+    </div>
+  )
+}
+
+/** Full-screen sheet: search + muscle filter + recents + A-Z. One tap picks; Create adds a new exercise and picks it. */
+export function Picker({ onPick, onCancel }: { onPick: (e: Exercise) => void; onCancel: () => void }) {
+  const [list] = useExercises()
+  const [recentIds, setRecentIds] = useState<string[]>([])
+  const [q, setQ] = useState('')
+  const [muscle, setMuscle] = useState('')
+  const [creating, setCreating] = useState(false)
+  useEffect(() => {
+    dbp.then((d) => d.getAllFromIndex('workouts', 'startedAt')).then((w) => setRecentIds(recentExercises(w.reverse(), Infinity)))
+  }, [])
+  const ok = (e: Exercise) => match(e, q) && (!muscle || e.muscle === muscle)
+  const all = list.filter(ok)
+  const byId = new Map(list.map((e) => [e.id, e]))
+  const recent = recentIds.flatMap((id) => byId.get(id) ?? []).slice(0, 10).filter(ok)
+  const rows = (l: Exercise[]) => l.map((e) => <PickRow key={e.id} e={e} onPick={onPick} />)
+  return (
+    <Sheet label="Add Exercise">
+      <div class="hdr bar3">
+        <PillAction onClick={onCancel}>Cancel</PillAction>
+        <h1>Add Exercise</h1>
+        <PillAction onClick={() => setCreating(true)}>Create</PillAction>
+      </div>
+      {creating ? (
+        <ExerciseForm start={blank(q.trim())} isNew list={list} onSaved={onPick} onCancel={() => setCreating(false)} />
+      ) : (
+        <>
+          <label class="search">
+            <Icon name="search" size={20} />
+            <input type="search" aria-label="Search exercise" placeholder="Search exercise" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+          </label>
+          <select class="full" aria-label="Muscle" value={muscle} onChange={(e) => setMuscle(e.currentTarget.value)}>
+            <option value="">All Muscles</option>
+            {MUSCLES.map((m) => <option>{m}</option>)}
+          </select>
+          {recent.length > 0 && <><h2 class="sec">Recent Exercises</h2>{rows(recent)}</>}
+          <h2 class="sec">All Exercises</h2>
+          {all.length ? rows(all) : (
+            <div class="empty">
+              <p>No exercises match '{q.trim()}'</p>
+              <button class="pri" onClick={() => setCreating(true)}>Create exercise</button>
+            </div>
+          )}
+        </>
+      )}
+    </Sheet>
   )
 }
 
@@ -106,24 +176,13 @@ export function Exercises() {
   const [q, setQ] = useState('')
   const [form, setForm] = useState<Exercise | null>(null)
   const [isNew, setIsNew] = useState(false)
-  const [err, setErr] = useState('')
   const [msg, setMsg] = useState('')
   const file = useRef<HTMLInputElement>(null)
   const target = useRef('')
 
   const open = (e: Exercise | null) => {
     setIsNew(!e)
-    setForm(e ?? { id: uid(), name: '', muscle: MUSCLES[0], builtin: false })
-    setErr('')
-  }
-  async function save() {
-    if (!form) return
-    const name = form.name.trim()
-    if (!name) return setErr('Name is required')
-    if (list.some((e) => e.id !== form.id && e.name.toLowerCase() === name.toLowerCase())) return setErr('An exercise with that name already exists')
-    await (await dbp).put('exercises', { ...form, name })
-    setForm(null)
-    reload()
+    setForm(e ?? blank())
   }
   async function del(e: Exercise) {
     const u = await usage(e.id)
@@ -155,17 +214,7 @@ export function Exercises() {
       <input ref={file} type="file" accept="image/*" hidden onChange={onPhoto} />
       {msg && <div class="err">{msg}</div>}
       {form ? (
-        <div class="card">
-          <input placeholder="Name" value={form.name} onInput={(e) => setForm({ ...form, name: e.currentTarget.value })} />
-          <div class="bar">
-            <select value={form.muscle} onChange={(e) => setForm({ ...form, muscle: e.currentTarget.value })}>
-              {MUSCLES.map((m) => <option>{m}</option>)}
-            </select>
-            <button class="pri" onClick={save}>{isNew ? 'Add' : 'Save'}</button>
-            <button onClick={() => setForm(null)}>Cancel</button>
-          </div>
-          {err && <div class="err">{err}</div>}
-        </div>
+        <ExerciseForm key={form.id} start={form} isNew={isNew} list={list} onSaved={() => { setForm(null); reload() }} onCancel={() => setForm(null)} />
       ) : (
         <div class="bar">
           <input placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} />

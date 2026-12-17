@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, getMeta } from './db.ts'
-import { backupDue, cleanNum, toNum, type Workout } from './logic.ts'
+import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, setCount, toNum, volume, type Workout } from './logic.ts'
+import { EmptyState, Header, Menu, RoundButton, StatBlock } from './ui.tsx'
 import { Thumb } from './exercises.tsx'
-import { startWorkout } from './workout.tsx'
 
 const PAGE = 50
-const mins = (w: Workout) => Math.max(1, Math.round((w.endedAt - w.startedAt) / 60000))
+const open = (id: string) => (location.hash = `#/history/${id}`)
 
 export function History({ id }: { id?: string }) {
   return id ? <Detail id={id} /> : <List />
@@ -40,23 +40,36 @@ function List() {
 
   return (
     <>
-      <h1>History</h1>
+      <Header title="Home" />
       {due && (
-        <div class="banner">
-          No backup in the last 7 days. <a href="#/settings">Export now</a> <button onClick={() => setDue(false)}>Dismiss</button>
+        <div class="card notice">
+          <span>No backup in the last 7 days.</span>
+          <a href="#/settings">Export now</a>
+          <button onClick={() => setDue(false)}>Dismiss</button>
         </div>
       )}
-      <div class="bar"><button class="pri" onClick={() => startWorkout()}>Start empty workout</button></div>
-      {!rows.length && <p class="dim">No workouts yet.</p>}
+      {!rows.length && (
+        <EmptyState title="No workouts yet" text="Start a workout from the Workout tab" action={{ label: 'Go to Workout', onClick: () => (location.hash = '#/routines') }} />
+      )}
       {rows.map((w) => (
-        <div class="row" key={w.id} onClick={() => (location.hash = `#/history/${w.id}`)}>
-          <div class="grow">
-            {w.title}
-            <div class="dim">{new Date(w.startedAt).toLocaleDateString()} · {mins(w)} min · {w.exercises.length} exercises</div>
+        <div class="card wcard" key={w.id} role="link" tabIndex={0} onClick={() => open(w.id)} onKeyDown={(ev) => ev.key === 'Enter' && ev.target === ev.currentTarget && open(w.id)}>
+          <h2>{w.title}</h2>
+          <div class="dim">{fmtRelDate(w.startedAt, Date.now())}</div>
+          <div class="stats">
+            <StatBlock label="Time" value={fmtDuration(w.endedAt - w.startedAt)} />
+            <StatBlock label="Volume" value={fmtKg(volume(w))} />
+            <StatBlock label="Sets" value={setCount(w)} />
           </div>
+          {w.exercises.slice(0, 3).map((e, i) => (
+            <div class="ex" key={i}>
+              <Thumb id={e.exerciseId} name={e.name} size={56} />
+              <span>{e.sets.length} {e.sets.length === 1 ? 'set' : 'sets'} {e.name}</span>
+            </div>
+          ))}
+          {w.exercises.length > 3 && <div class="dim">See {w.exercises.length - 3} more exercise{w.exercises.length === 4 ? '' : 's'}</div>}
         </div>
       ))}
-      {more && <button onClick={() => load(rows.length)}>Load more</button>}
+      {more && <button class="full" onClick={() => load(rows.length)}>Load more</button>}
     </>
   )
 }
@@ -92,11 +105,15 @@ function Detail({ id }: { id: string }) {
 
   return (
     <>
-      <h1>{w.title}</h1>
-      <p class="dim">{new Date(w.startedAt).toLocaleString()} · {mins(w)} min</p>
+      <Header
+        title={w.title}
+        left={<RoundButton label="Back" icon="chevron-left" onClick={() => (location.hash = '#/history')} />}
+        right={<Menu items={[{ label: 'Delete', onClick: del }]} />}
+      />
+      <p class="dim">{new Date(w.startedAt).toLocaleString()} · {fmtDuration(w.endedAt - w.startedAt)}</p>
       {w.exercises.map((e, i) => (
         <div class="card" key={i}>
-          <header><Thumb id={e.exerciseId} name={e.name} /><h2>{e.name}</h2></header>
+          <header><Thumb id={e.exerciseId} name={e.name} size={44} /><h2>{e.name}</h2></header>
           {e.sets.map((_, k) => (
             <div class="set" style="grid-template-columns:28px 1fr 1fr" key={k}>
               <span class="dim">{k + 1}</span>
@@ -108,8 +125,6 @@ function Detail({ id }: { id: string }) {
       ))}
       <div class="bar">
         <button class="pri" onClick={save}>Save changes</button>
-        <button onClick={() => (location.hash = '#/history')}>Back</button>
-        <button class="bad" onClick={del}>Delete</button>
       </div>
     </>
   )

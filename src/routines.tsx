@@ -3,6 +3,7 @@ import { dbp, uid } from './db.ts'
 import { cleanNum, toNum, type Routine } from './logic.ts'
 import { Picker, Thumb, useExercises } from './exercises.tsx'
 import { startWorkout } from './workout.tsx'
+import { EmptyState, Header, Icon, Menu } from './ui.tsx'
 
 export function Routines({ id }: { id?: string }) {
   return id ? <Editor id={id} /> : <List />
@@ -10,21 +11,41 @@ export function Routines({ id }: { id?: string }) {
 
 function List() {
   const [rs, setRs] = useState<Routine[]>([])
+  const [ex] = useExercises()
   useEffect(() => void dbp.then((d) => d.getAll('routines')).then((l) => setRs(l.sort((a, b) => a.order - b.order))), [])
+  const names = new Map(ex.map((e) => [e.id, e.name]))
+  const add = () => (location.hash = '#/routines/new')
+  async function del(r: Routine) {
+    if (!confirm(`Delete routine "${r.name}"? Past workouts are not affected.`)) return
+    await (await dbp).delete('routines', r.id)
+    setRs((l) => l.filter((x) => x.id !== r.id))
+  }
   return (
     <>
-      <h1>Routines</h1>
-      <div class="bar">
-        <button class="pri" onClick={() => (location.hash = '#/routines/new')}>New routine</button>
-        <button onClick={() => startWorkout()}>Empty workout</button>
-      </div>
-      {rs.map((r) => (
-        <div class="row" key={r.id}>
-          <div class="grow">{r.name}<div class="dim">{r.items.length} exercises</div></div>
-          <button onClick={() => (location.hash = `#/routines/${r.id}`)}>Edit</button>
-          <button class="pri" onClick={() => startWorkout(r)}>Start</button>
-        </div>
-      ))}
+      <Header title="Workout" />
+      <button class="wide" onClick={() => startWorkout()}>+ Start Empty Workout</button>
+      <h2 class="sect">Routines</h2>
+      <button class="wide" onClick={add}><Icon name="clipboard" size={20} /> New Routine</button>
+      {rs.length === 0 ? (
+        <EmptyState title="No routines yet" text="Save your usual exercises as a routine to start it in one tap." action={{ label: 'New Routine', onClick: add }} />
+      ) : (
+        <>
+          <h2 class="sect dim">My Routines ({rs.length})</h2>
+          {rs.map((r) => (
+            <div class="card rcard" key={r.id}>
+              <header>
+                <h2>{r.name}</h2>
+                <Menu label={`Options for ${r.name}`} items={[
+                  { label: 'Edit', onClick: () => (location.hash = `#/routines/${r.id}`) },
+                  { label: 'Delete', onClick: () => del(r) },
+                ]} />
+              </header>
+              <div class="dim names">{r.items.map((i) => names.get(i.exerciseId)).filter(Boolean).join(', ')}</div>
+              <button class="pri wide" onClick={() => startWorkout(r)}>Start Routine</button>
+            </div>
+          ))}
+        </>
+      )}
     </>
   )
 }
