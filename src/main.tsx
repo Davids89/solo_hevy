@@ -94,6 +94,9 @@ function App() {
   )
   return (
     <>
+      <a class="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>
+        Skip to content
+      </a>
       {!standalone && (
         <div class="banner">
           Add this app to the Home Screen first (Share, then Add to Home Screen). Data in a Safari tab is separate from the installed app.
@@ -104,13 +107,14 @@ function App() {
           Update available. <button onClick={update}>Update now</button> (reloads the page)
         </div>
       )}
-      <main class={busy && page !== 'workout' ? 'withbar' : ''}>
+      <main id="main" tabIndex={-1} class={(busy && page !== 'workout' ? 'withbar ' : '') + (showTabs ? 'side' : '')}>
         {page === 'workout' ? <Workout /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : page === 'profile' ? <Profile /> : <History id={arg} />}
       </main>
       <Lightbox />
       {busy && page !== 'workout' && <MiniBar lifted={showTabs} onDiscard={() => setBusy(false)} />}
       {showTabs && (
-        <nav>
+        <nav aria-label="Main">
+          <a class="brand" href="#/history">Solo Hevy</a>
           {nav('history', 'Home', 'home')}
           {nav('routines', 'Workout', 'dumbbell')}
           {nav('profile', 'Profile', 'person')}

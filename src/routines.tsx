@@ -31,6 +31,7 @@ function List() {
       ) : (
         <>
           <h2 class="sect dim">My Routines ({rs.length})</h2>
+          <div class="rgrid">
           {rs.map((r) => (
             <div class="card rcard" key={r.id}>
               <header>
@@ -44,6 +45,7 @@ function List() {
               <button class="pri wide" onClick={() => startWorkout(r)}>Start Routine</button>
             </div>
           ))}
+          </div>
         </>
       )}
     </>

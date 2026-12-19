@@ -52,7 +52,7 @@ function List() {
         <EmptyState title="No workouts yet" text="Start a workout from the Workout tab" action={{ label: 'Go to Workout', onClick: () => (location.hash = '#/routines') }} />
       )}
       {rows.map((w) => (
-        <div class="card wcard" key={w.id} role="link" tabIndex={0} onClick={() => open(w.id)} onKeyDown={(ev) => ev.key === 'Enter' && ev.target === ev.currentTarget && open(w.id)}>
+        <div class="card wcard" key={w.id} role="link" tabIndex={0} onClick={() => open(w.id)} onKeyDown={(ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === ev.currentTarget) { ev.preventDefault(); open(w.id) } }}>
           <h2>{w.title}</h2>
           <div class="dim">{fmtRelDate(w.startedAt, Date.now())}</div>
           <div class="stats">
