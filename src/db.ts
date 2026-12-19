@@ -1,5 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
-import { SCHEMA_VERSION, type Active, type Backup, type Exercise, type Routine, type Workout } from './logic.ts'
+import { live, SCHEMA_VERSION, stamp, stripSync, tombstone, type Active, type Backup, type Exercise, type Routine, type Sync, type Workout } from './logic.ts'
 
 const BUILTINS: [string, string][] = [
   ['Bench Press', 'Chest'], ['Incline Bench Press', 'Chest'], ['Dumbbell Fly', 'Chest'], ['Push-Up', 'Chest'],
@@ -20,11 +20,15 @@ interface Schema extends DBSchema {
   workouts: { key: string; value: Workout; indexes: { startedAt: number; importKey: string } }
   active: { key: string; value: Active }
   meta: { key: string; value: unknown }
-  photos: { key: string; value: string }
+  photos: { key: string; value: PhotoRec }
 }
 
-export const dbp = openDB<Schema>('solo-hevy', 2, {
-  upgrade(db, old, _new, tx) {
+/** Photo store value (key = exerciseId). A removed photo is a tombstone with an empty dataUrl. */
+export type PhotoRec = { dataUrl: string } & Sync
+type Store = 'exercises' | 'routines' | 'workouts' | 'photos'
+
+export const dbp = openDB<Schema>('solo-hevy', 3, {
+  async upgrade(db, old, _new, tx) {
     if (old < 1) {
       db.createObjectStore('exercises', { keyPath: 'id' })
       db.createObjectStore('routines', { keyPath: 'id' })
@@ -35,8 +39,17 @@ export const dbp = openDB<Schema>('solo-hevy', 2, {
       db.createObjectStore('meta')
       for (const [name, muscle] of BUILTINS) tx.objectStore('exercises').put({ id: slug(name), name, muscle, builtin: true })
     }
-    if (old < 2) db.createObjectStore('photos') // key = exerciseId, value = JPEG data URL
+    if (old < 2) db.createObjectStore('photos') // key = exerciseId
     tx.objectStore('meta').put(SCHEMA_VERSION, 'schemaVersion')
+    if (old < 3) {
+      // Existing rows: updatedAt 0 (a cloud copy of the same id wins) and dirty (a first sync uploads them).
+      for (const name of ['exercises', 'routines', 'workouts', 'photos'] as const) {
+        for (let c = await tx.objectStore(name).openCursor(); c; c = await c.continue()) {
+          const v: any = c.value
+          await c.update({ ...(typeof v === 'string' ? { dataUrl: v } : v), updatedAt: 0, deleted: false, dirty: true })
+        }
+      }
+    }
   },
 })
 
@@ -45,6 +58,23 @@ export const uid = () => crypto.randomUUID()
 export const getMeta = async <T,>(k: string) => (await (await dbp).get('meta', k)) as T | undefined
 export const setMeta = async (k: string, v: unknown) => void (await (await dbp).put('meta', v, k))
 
+/** The only way screens write: stamps updatedAt + dirty. */
+export const putRow = async (store: Exclude<Store, 'photos'>, row: Exercise | Routine | Workout) =>
+  void (await (await dbp).put(store as any, stamp(row, Date.now()) as any))
+/** Delete = keep the row as a tombstone. */
+export async function delRow(store: Exclude<Store, 'photos'>, id: string) {
+  const d = await dbp
+  const r = await d.get(store as any, id)
+  if (r) await d.put(store as any, tombstone(r as object, Date.now()) as any)
+}
+/** All rows of a store that are not tombstones. */
+export const getLive = async <S extends Exclude<Store, 'photos'>>(store: S) => live((await (await dbp).getAll(store)) as Sync[]) as Schema[S]['value'][]
+/** One row, or undefined if missing or deleted. */
+export async function getRow<S extends Exclude<Store, 'photos'>>(store: S, id: string) {
+  const r = (await (await dbp).get(store, id)) as (Sync & Schema[S]['value']) | undefined
+  return r && !r.deleted ? (r as Schema[S]['value']) : undefined
+}
+
 export const getActive = async () => (await dbp).get('active', 'current')
 // Called on every edit: no debounce, so a killed app loses nothing.
 export const saveActive = (a: Active) => dbp.then((d) => d.put('active', a, 'current'))
@@ -52,41 +82,49 @@ export const clearActive = async () => (await dbp).delete('active', 'current')
 
 export async function finishActive(w: Workout) {
   const tx = (await dbp).transaction(['workouts', 'active'], 'readwrite')
-  tx.objectStore('workouts').put(w)
+  tx.objectStore('workouts').put(stamp(w, Date.now()))
   tx.objectStore('active').delete('current')
   await tx.done
 }
 
 export async function usage(exerciseId: string) {
   const d = await dbp
-  const routines = (await d.getAll('routines')).filter((r) => r.items.some((i) => i.exerciseId === exerciseId)).length
+  const routines = (await getLive('routines')).filter((r) => r.items.some((i) => i.exerciseId === exerciseId)).length
   let workouts = 0
-  for await (const c of d.transaction('workouts').store) if (c.value.exercises.some((e) => e.exerciseId === exerciseId)) workouts++
+  for await (const c of d.transaction('workouts').store) if (!c.value.deleted && c.value.exercises.some((e) => e.exerciseId === exerciseId)) workouts++
   return { routines, workouts }
 }
 
 export async function exportData(): Promise<Backup> {
   const d = await dbp
   const tx = d.transaction(['exercises', 'routines', 'workouts', 'photos'])
-  const [exercises, routines, workouts, keys, urls] = await Promise.all([
+  const [exercises, routines, workouts, keys, recs] = await Promise.all([
     tx.objectStore('exercises').getAll(), tx.objectStore('routines').getAll(), tx.objectStore('workouts').getAll(),
     tx.objectStore('photos').getAllKeys(), tx.objectStore('photos').getAll(),
   ])
-  const photos = keys.map((k, i) => ({ exerciseId: k, dataUrl: urls[i] }))
-  return { app: 'solo-hevy', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), exercises, routines, workouts, photos }
+  const photos = keys.flatMap((k, i) => (recs[i].deleted ? [] : [{ exerciseId: k, dataUrl: recs[i].dataUrl }]))
+  const out = <T extends Sync>(l: T[]) => live(l).map(stripSync)
+  return { app: 'solo-hevy', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), exercises: out(exercises) as Exercise[], routines: out(routines) as Routine[], workouts: out(workouts) as Workout[], photos }
 }
 
-/** Replaces everything in ONE transaction; call only with validated data. */
+/** Import in ONE transaction; call only with validated data. Backup rows are stamped now; rows not in it become tombstones. */
 export async function replaceAll(b: Backup) {
+  const now = Date.now()
   const tx = (await dbp).transaction(['exercises', 'routines', 'workouts', 'photos'], 'readwrite')
   const parts = [['exercises', b.exercises], ['routines', b.routines], ['workouts', b.workouts]] as const
   for (const [name, rows] of parts) {
     const s = tx.objectStore(name) as any
-    s.clear()
-    for (const r of rows) s.put(r)
+    const keep = new Set(rows.map((r) => r.id))
+    for (const r of (await s.getAll()) as (Sync & { id: string })[]) if (!keep.has(r.id) && !r.deleted) s.put(tombstone(r, now))
+    for (const r of rows) s.put(stamp(r, now))
   }
-  tx.objectStore('photos').clear()
-  for (const p of b.photos) tx.objectStore('photos').put(p.dataUrl, p.exerciseId)
+  const ps = tx.objectStore('photos')
+  const keep = new Set(b.photos.map((p) => p.exerciseId))
+  for (const k of await ps.getAllKeys()) {
+    const r = await ps.get(k)
+    if (r && !keep.has(k) && !r.deleted) ps.put(tombstone({ dataUrl: '' }, now), k)
+  }
+  for (const p of b.photos) ps.put(stamp({ dataUrl: p.dataUrl }, now), p.exerciseId)
   await tx.done
   await loadPhotos()
 }
@@ -97,13 +135,13 @@ export async function loadPhotos() {
   const tx = (await dbp).transaction('photos')
   const [keys, urls] = await Promise.all([tx.store.getAllKeys(), tx.store.getAll()])
   photos.clear()
-  keys.forEach((k, i) => photos.set(k, urls[i]))
+  keys.forEach((k, i) => !urls[i].deleted && photos.set(k, urls[i].dataUrl))
   dispatchEvent(new Event('photos'))
 }
 export async function setPhoto(id: string, url?: string) {
   const tx = (await dbp).transaction('photos', 'readwrite')
-  if (url) tx.store.put(url, id)
-  else tx.store.delete(id)
+  if (url) tx.store.put(stamp({ dataUrl: url }, Date.now()), id)
+  else if (await tx.store.get(id).then((r) => r && !r.deleted)) tx.store.put(tombstone({ dataUrl: '' }, Date.now()), id)
   await tx.done
   if (url) photos.set(id, url)
   else photos.delete(id)

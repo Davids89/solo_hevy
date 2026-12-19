@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { dbp, uid } from './db.ts'
+import { delRow, getLive, getRow, putRow, uid } from './db.ts'
 import { cleanNum, toNum, type Routine } from './logic.ts'
 import { Picker, Thumb, useExercises } from './exercises.tsx'
 import { startWorkout } from './workout.tsx'
@@ -12,12 +12,12 @@ export function Routines({ id }: { id?: string }) {
 function List() {
   const [rs, setRs] = useState<Routine[]>([])
   const [ex] = useExercises()
-  useEffect(() => void dbp.then((d) => d.getAll('routines')).then((l) => setRs(l.sort((a, b) => a.order - b.order))), [])
+  useEffect(() => void getLive('routines').then((l) => setRs(l.sort((a, b) => a.order - b.order))), [])
   const names = new Map(ex.map((e) => [e.id, e.name]))
   const add = () => (location.hash = '#/routines/new')
   async function del(r: Routine) {
     if (!confirm(`Delete routine "${r.name}"? Past workouts are not affected.`)) return
-    await (await dbp).delete('routines', r.id)
+    await delRow('routines', r.id)
     setRs((l) => l.filter((x) => x.id !== r.id))
   }
   return (
@@ -68,7 +68,7 @@ function Editor({ id }: { id: string }) {
 
   useEffect(() => {
     if (isNew) return
-    dbp.then((db) => db.get('routines', id)).then((r) => {
+    getRow('routines', id).then((r) => {
       if (!r) return void (location.hash = '#/routines')
       const draft: Draft = { name: r.name, items: r.items.map((i) => ({ exerciseId: i.exerciseId, sets: i.sets.map((s) => ({ reps: String(s.reps ?? ''), kg: String(s.kg ?? '') })) })) }
       setOrig(r)
@@ -89,18 +89,17 @@ function Editor({ id }: { id: string }) {
   }
   async function save() {
     if (!valid) return
-    const db = await dbp
-    const order = orig?.order ?? (await db.getAll('routines')).reduce((m, r) => Math.max(m, r.order + 1), 0)
+    const order = orig?.order ?? (await getLive('routines')).reduce((m, r) => Math.max(m, r.order + 1), 0)
     const r: Routine = {
       id: orig?.id ?? uid(), name: d.name.trim(), order,
       items: d.items.map((it) => ({ exerciseId: it.exerciseId, sets: it.sets.map((s) => ({ reps: toNum(s.reps), kg: toNum(s.kg) })) })),
     }
-    await db.put('routines', r)
+    await putRow('routines', r)
     location.hash = '#/routines'
   }
   async function del() {
     if (!confirm(`Delete routine "${d.name}"? Past workouts are not affected.`)) return
-    await (await dbp).delete('routines', id)
+    await delRow('routines', id)
     location.hash = '#/routines'
   }
   const cancel = () => {

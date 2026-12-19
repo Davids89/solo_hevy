@@ -154,3 +154,13 @@ test('edge: boundaries', () => {
   assert.equal(weekSummary([mk('1', sun)], new Date(2026, 5, 21, 23, 59).getTime()).workouts, 0) // Sunday now, week of 15th
   assert.equal(weekSummary([mk('1', mon)], new Date(2026, 5, 21, 23, 59).getTime()).workouts, 1)
 })
+
+test('sync stamping: stamp, tombstone, live, stripSync', async () => {
+  const { stamp, tombstone, live, stripSync } = await import('./logic.ts')
+  const row = { id: 'a', name: 'x' }
+  assert.deepEqual(stamp(row, 5), { id: 'a', name: 'x', updatedAt: 5, deleted: false, dirty: true })
+  const t = tombstone(stamp(row, 5), 9)
+  assert.deepEqual(t, { id: 'a', name: 'x', updatedAt: 9, deleted: true, dirty: true })
+  assert.deepEqual(live([stamp(row, 1), t, { id: 'old' } as typeof t]).map((r) => r.id), ['a', 'old']) // rows without the field are live
+  assert.deepEqual(stripSync(t), row)
+})

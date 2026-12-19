@@ -1,7 +1,7 @@
 // Pure logic (no DOM, no IndexedDB) so it can be tested with `node --test`.
-export type Exercise = { id: string; name: string; muscle: string; builtin: boolean }
+export type Exercise = { id: string; name: string; muscle: string; builtin: boolean } & Sync
 export type RoutineItem = { exerciseId: string; sets: { reps?: number; kg?: number }[] }
-export type Routine = { id: string; name: string; order: number; items: RoutineItem[] }
+export type Routine = { id: string; name: string; order: number; items: RoutineItem[] } & Sync
 export type WSet = { reps: number; kg: number }
 export type WExercise = { exerciseId: string; name: string; sets: WSet[] }
 export type Workout = {
@@ -12,7 +12,7 @@ export type Workout = {
   routineId?: string
   exercises: WExercise[]
   importKey?: string
-}
+} & Sync
 // Active workout keeps raw strings so typing "12." or "" works; converted on finish.
 export type ASet = { reps: string; kg: string; done: boolean }
 export type Active = {
@@ -23,7 +23,24 @@ export type Active = {
   exercises: { exerciseId: string; name: string; sets: ASet[] }[]
 }
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 2 // backup file format (the IndexedDB version is separate, in db.ts)
+
+// Sync fields kept on exercises, routines, workouts and photo records (see T14). Optional in the types
+// so code that builds rows does not have to set them; db.ts stamps them on every write.
+export type Sync = { updatedAt?: number; deleted?: boolean; dirty?: boolean }
+const SYNC_KEYS = ['updatedAt', 'deleted', 'dirty'] as const
+/** Row ready to save: client time, not deleted, to upload. */
+export const stamp = <T extends object>(row: T, now: number): T & Required<Sync> => ({ ...row, updatedAt: now, deleted: false, dirty: true })
+/** Deleted row kept as a tombstone so the delete can reach other devices. */
+export const tombstone = <T extends object>(row: T, now: number): T & Required<Sync> => ({ ...row, updatedAt: now, deleted: true, dirty: true })
+/** Rows a screen may show. */
+export const live = <T extends Sync>(rows: T[]): T[] => rows.filter((r) => !r.deleted)
+/** Row as written in a backup: no sync fields. */
+export function stripSync<T extends Sync>(row: T): Omit<T, keyof Sync> {
+  const r: any = { ...row }
+  for (const k of SYNC_KEYS) delete r[k]
+  return r
+}
 export type Photo = { exerciseId: string; dataUrl: string }
 export const PHOTO_MAX_PX = 800
 export const PHOTO_MAX_BYTES = 200_000

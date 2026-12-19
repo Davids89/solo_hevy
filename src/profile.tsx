@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { dbp, getMeta } from './db.ts'
+import { getLive, getMeta } from './db.ts'
 import { backupDue, fmtDuration, fmtKg, weekSummary } from './logic.ts'
 import { Header, RoundButton, StatBlock } from './ui.tsx'
 
@@ -9,7 +9,7 @@ export function Profile() {
   const [due, setDue] = useState(false)
   useEffect(() => {
     ;(async () => {
-      const all = await (await dbp).getAll('workouts')
+      const all = await getLive('workouts')
       const lastAt = await getMeta<number>('lastBackupAt')
       setS(weekSummary(all, Date.now()))
       setLast(lastAt)
