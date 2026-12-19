@@ -67,8 +67,13 @@ export function Menu({ label = 'More', text, items }: { label?: string; text?: s
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const kebab = useRef<HTMLButtonElement>(null)
+  const [up, setUp] = useState(false)
   useEffect(() => {
-    if (!open) return
+    if (!open) return setUp(false)
+    // open upwards when the list would spill past the dialog (or window) bottom
+    const r = root.current?.querySelector('ul')?.getBoundingClientRect()
+    const limit = Math.min(innerHeight, (matchMedia('(min-width:900px)').matches && root.current?.closest('.sheet-in')?.getBoundingClientRect().bottom) || innerHeight)
+    if (r && r.bottom > limit) setUp(true)
     const close = (ev: Event) => { if (!root.current?.contains(ev.target as Node)) shut() }
     addEventListener('pointerdown', close)
     return () => removeEventListener('pointerdown', close)
@@ -83,7 +88,7 @@ export function Menu({ label = 'More', text, items }: { label?: string; text?: s
     >
       <button ref={kebab} class={text ? 'wnum' : 'round'} aria-label={label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>{text ?? <Icon name="more" />}</button>
       {open && (
-        <ul>
+        <ul class={up ? 'up' : ''}>
           {items.map((it) => (
             <li key={it.label}><button onClick={() => { shut(); it.onClick() }}>{it.label}</button></li>
           ))}
@@ -93,20 +98,66 @@ export function Menu({ label = 'More', text, items }: { label?: string; text?: s
   )
 }
 
-/** Full-screen layer above tab bar and banners; page behind does not scroll. */
+const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'
+
+// Last control focused outside any sheet: the opener, even when the screen unmounts before the sheet renders (routes load data async).
+let lastOutside: HTMLElement | null = null
+addEventListener('focusin', (ev) => { const t = ev.target as HTMLElement; if (!t.closest?.('.sheet')) lastOutside = t })
+
+/** Full-screen layer above tab bar and banners (a centred modal over a backdrop on desktop). Modal: background inert, Tab trapped, Escape / backdrop click = onClose, focus returns to the opener. */
 export function Sheet({ children, label, onClose }: { children: ComponentChildren; label: string; onClose?: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
   close.current = onClose
+  const opener = useRef(document.activeElement !== document.body ? (document.activeElement as HTMLElement) : lastOutside)
+  const downOnBackdrop = useRef(false)
   useEffect(() => {
+    const el = root.current!
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    if (!root.current?.contains(document.activeElement)) root.current?.focus({ preventScroll: true })
-    const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') close.current?.() }
-    addEventListener('keydown', esc)
-    return () => { document.body.style.overflow = prev; removeEventListener('keydown', esc) }
+    // title = first heading, so the dialog is named by what the user sees
+    const h = el.querySelector('h1')
+    if (h) { h.id ||= 'sheet-title-' + Math.random().toString(36).slice(2); el.setAttribute('aria-labelledby', h.id) }
+    // everything outside the dialog becomes inert (siblings of the dialog and of each ancestor)
+    const made: Element[] = []
+    for (let n: Element = el; n.parentElement; n = n.parentElement) {
+      for (const sib of n.parentElement.children) if (sib !== n && !sib.hasAttribute('inert') && sib.tagName !== 'SCRIPT') { sib.setAttribute('inert', ''); made.push(sib) }
+    }
+    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true })
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') return close.current?.()
+      if (ev.key !== 'Tab') return
+      const f = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null)
+      const first = f[0], last = f[f.length - 1]
+      if (!first) return ev.preventDefault()
+      const a = document.activeElement
+      if (ev.shiftKey && (a === first || a === el)) { ev.preventDefault(); last.focus() }
+      else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus() }
+    }
+    addEventListener('keydown', key)
+    return () => {
+      document.body.style.overflow = prev
+      removeEventListener('keydown', key)
+      made.forEach((m) => m.removeAttribute('inert'))
+      const o = opener.current
+      if (o?.isConnected) o.focus({ preventScroll: true })
+      else if (o) setTimeout(() => {
+        // opener was remounted by a route change: a same-named control, else main
+        if (document.activeElement && document.activeElement !== document.body) return
+        const same = [...document.querySelectorAll<HTMLElement>(o.tagName)].find((x) => x.getAttribute('aria-label') === o.getAttribute('aria-label') && x.textContent === o.textContent)
+        ;(same ?? document.getElementById('main'))?.focus({ preventScroll: true })
+      }, 50)
+    }
   }, [])
-  return <div class="sheet" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+  return (
+    <div
+      class="sheet"
+      onPointerDown={(ev) => { downOnBackdrop.current = ev.target === ev.currentTarget }}
+      onClick={(ev) => { if (downOnBackdrop.current && ev.target === ev.currentTarget) close.current?.() }}
+    >
+      <div class="sheet-in" ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+    </div>
+  )
 }
 
 const REVEAL = 88
