@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { dbp, exportData, getMeta, replaceAll, setMeta } from './db.ts'
 import { CREDITS } from './credits.ts'
 import { dateStr, validateBackup } from './logic.ts'
+import { Account } from './login.tsx'
 import { Header, RoundButton } from './ui.tsx'
 
 const aborted = (e: any) => e?.name === 'AbortError'
@@ -67,6 +68,7 @@ export function Settings() {
   return (
     <>
       <Header title="Settings" left={<RoundButton label="Back" icon="chevron-left" onClick={() => (location.hash = '#/profile')} />} />
+      <Account />
       <div class="card">
         <h2>Backup</h2>
         <p class="dim">Last export: {last ? new Date(last).toLocaleString() : 'never'}</p>

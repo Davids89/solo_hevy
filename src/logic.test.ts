@@ -164,3 +164,14 @@ test('sync stamping: stamp, tombstone, live, stripSync', async () => {
   assert.deepEqual(live([stamp(row, 1), t, { id: 'old' } as typeof t]).map((r) => r.id), ['a', 'old']) // rows without the field are live
   assert.deepEqual(stripSync(t), row)
 })
+
+test('sign-in helpers', async () => {
+  const { validEmail, cleanCode, authError } = await import('./logic.ts')
+  assert.ok(validEmail(' a@b.com '))
+  assert.ok(!validEmail('a@b') && !validEmail('a b@c.d') && !validEmail(''))
+  assert.equal(cleanCode('12a 34-5678'), '123456')
+  assert.match(authError({ status: 400 }, true), /did not work/)
+  assert.match(authError({ name: 'AuthRetryableFetchError', status: 0 }, true), /No connection/)
+  assert.match(authError({ status: 400 }, false), /No connection/)
+  assert.doesNotMatch(authError({ status: 422 }, true), /exist|registered|account/i)
+})

@@ -224,3 +224,22 @@ main:focus { outline:none }
   button:disabled { cursor:not-allowed }
 }
 @media (min-width:1280px) { .rgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 12px } }
+
+/* Sign in (T15): mobile = full-screen page; desktop = centred 400px card. */
+.lbrand, .lback { display:none }
+.lcard { background:none; padding:0 }
+.lcard { display:flex; flex-direction:column; gap:12px }
+.lcard form { display:flex; flex-direction:column; gap:12px }
+.lcard form p { margin:0 }
+button.full { width:100%; min-height:48px }
+.acct { display:flex; flex-direction:column; gap:8px }
+.acct p { margin:0 }
+@media (min-width:900px) {
+  main.plain { min-height:100vh; display:flex; align-items:center; justify-content:center; padding-block:24px }
+  .login { width:400px; display:flex; flex-direction:column; align-items:center; gap:12px }
+  .lbrand { display:block; font-size:17px; font-weight:700 }
+  .lback { display:block; min-height:44px; line-height:44px; color:var(--acc-text); font-size:15px }
+  .lcard { width:100%; background:var(--card); padding:24px; margin:0 }
+  .lcard .round { display:none }
+  .lcard .hdr.bar3 > h1 { text-align:left; font-size:20px }
+}

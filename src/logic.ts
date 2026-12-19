@@ -237,3 +237,16 @@ export function weekSummary(workouts: Workout[], now: number) {
     total: workouts.length,
   }
 }
+
+/** Loose email check for enabling "Send code" (the server is the real validator). */
+export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+
+/** Keeps digits only, max 6 (the code field accepts pasted "123 456"). */
+export const cleanCode = (s: string) => s.replace(/\D/g, '').slice(0, 6)
+
+/** Generic sign-in error: never says whether an email exists. */
+export function authError(e: { name?: string; status?: number } | null | undefined, online: boolean): string {
+  if (!online || e?.name === 'AuthRetryableFetchError' || e?.status === 0 || e instanceof TypeError)
+    return 'No connection. You can keep using the app without signing in.'
+  return 'That did not work. Check the email and code, or try again in a minute.'
+}

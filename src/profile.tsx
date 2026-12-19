@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { getLive, getMeta } from './db.ts'
 import { backupDue, fmtDuration, fmtKg, weekSummary } from './logic.ts'
+import { Account } from './login.tsx'
 import { Header, RoundButton, StatBlock } from './ui.tsx'
 
 export function Profile() {
@@ -25,6 +26,7 @@ export function Profile() {
         <StatBlock label="Time this week" value={fmtDuration(s.ms)} />
         <StatBlock label="Volume this week" value={fmtKg(s.volume)} />
       </div>
+      <Account />
       <div class="tiles">
         <a class="tile" href="#/exercises">Exercises</a>
         <a class="tile" href="#/settings">
