@@ -6,6 +6,7 @@ const PATHS = {
   dumbbell: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
   plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5',
   gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 7 7 6 5 10l2 1v2l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4-2-1z',
   'chevron-down': 'M6 9l6 6 6-6',
@@ -62,14 +63,28 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
   )
 }
 
+const EXIT_MS = 120
+
+/** Stays true for EXIT_MS after `open` turns false, so the exit animation can play before unmount. */
+function useExit(open: boolean) {
+  const [shown, setShown] = useState(open)
+  useEffect(() => {
+    if (open) return setShown(true)
+    const t = setTimeout(() => setShown(false), EXIT_MS)
+    return () => clearTimeout(t)
+  }, [open])
+  return open || shown
+}
+
 /** Kebab button + list of actions. Escape / tap outside / Tab away closes; focus returns to the kebab on Escape and on pick. */
-export function Menu({ label = 'More', text, items }: { label?: string; text?: string; items: { label: string; onClick: () => void }[] }) {
+export function Menu({ label = 'More', text, items }: { label?: string; text?: string; items: { label: string; onClick: () => void; danger?: boolean }[] }) {
   const [open, setOpen] = useState(false)
+  const shown = useExit(open)
   const root = useRef<HTMLDivElement>(null)
   const kebab = useRef<HTMLButtonElement>(null)
   const [up, setUp] = useState(false)
   useEffect(() => {
-    if (!open) return setUp(false)
+    if (!open) return
     // open upwards when the list would spill past the dialog (or window) bottom
     const r = root.current?.querySelector('ul')?.getBoundingClientRect()
     const limit = Math.min(innerHeight, (matchMedia('(min-width:900px)').matches && root.current?.closest('.sheet-in')?.getBoundingClientRect().bottom) || innerHeight)
@@ -78,6 +93,7 @@ export function Menu({ label = 'More', text, items }: { label?: string; text?: s
     addEventListener('pointerdown', close)
     return () => removeEventListener('pointerdown', close)
   }, [open])
+  useEffect(() => { if (!shown) setUp(false) }, [shown])
   const shut = () => { setOpen(false); kebab.current?.focus() }
   return (
     <div
@@ -87,10 +103,10 @@ export function Menu({ label = 'More', text, items }: { label?: string; text?: s
       onFocusOut={(ev) => { if (open && !root.current?.contains(ev.relatedTarget as Node | null)) setOpen(false) }}
     >
       <button ref={kebab} class={text ? 'wnum' : 'round'} aria-label={label} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>{text ?? <Icon name="more" />}</button>
-      {open && (
-        <ul class={up ? 'up' : ''}>
+      {shown && (
+        <ul class={(up ? 'up' : '') + (open ? '' : ' closing')}>
           {items.map((it) => (
-            <li key={it.label}><button onClick={() => { shut(); it.onClick() }}>{it.label}</button></li>
+            <li key={it.label}><button class={it.danger ? 'bad' : undefined} onClick={() => { shut(); it.onClick() }}>{it.label}</button></li>
           ))}
         </ul>
       )}
@@ -136,6 +152,15 @@ export function Sheet({ children, label, onClose }: { children: ComponentChildre
     }
     addEventListener('keydown', key)
     return () => {
+      // exit animation: the real sheet is removed with its screen, so leave a dead, inert copy that fades out
+      const live = el.parentElement!
+      const ghost = live.cloneNode(true) as HTMLElement
+      ghost.classList.add('leaving')
+      ghost.setAttribute('inert', '')
+      ghost.setAttribute('aria-hidden', 'true')
+      ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
+      document.body.append(ghost)
+      setTimeout(() => ghost.remove(), EXIT_MS)
       document.body.style.overflow = prev
       removeEventListener('keydown', key)
       made.forEach((m) => m.removeAttribute('inert'))

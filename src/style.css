@@ -8,7 +8,7 @@
   --shadow-bar:0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); --shadow-pop:0 16px 48px rgba(0,0,0,.6);
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
   --r-sm:8px; --r-md:12px; --r-lg:16px; --r-full:999px;
-  --ease-out:cubic-bezier(.23,1,.32,1); --t-press:100ms; --t-fast:150ms; --t-sheet:220ms;
+  --ease-out:cubic-bezier(.23,1,.32,1); --t-press:100ms; --t-fast:150ms; --t-sheet:220ms; --t-exit:120ms;
 }
 * { box-sizing: border-box }
 body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust:100% }
@@ -16,7 +16,7 @@ main { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(max(16px, env(sa
 nav { position:fixed; z-index:40; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; background:var(--surface); box-shadow:var(--shadow-bar); border-radius:var(--r-full); padding:4px }
 nav a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:52px; justify-content:center; border-radius:999px; font-size:12px; font-weight:600; color:var(--dim); text-decoration:none; transition:color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out) }
 nav a.on { color:var(--acc-text); background:var(--hl) }
-h1 { font-size:28px; font-weight:700; margin:4px 0 12px }
+h1 { font-size:28px; font-weight:700; letter-spacing:-.02em; margin:4px 0 12px }
 h2 { font-size:17px; font-weight:600; margin:0 }
 input::placeholder { color:var(--dim); opacity:1 }
 button, select, input { font:inherit; color:inherit; background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-height:44px }
@@ -29,13 +29,16 @@ button.ghost { background:none; border-color:transparent; color:var(--acc-text) 
 button.bad { background:none; border-color:transparent; color:var(--bad-text) }
 .banner { display:block; background:var(--warn-bg); color:var(--warn-fg); padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; font-size:14px; text-decoration:none }
 .banner button { min-height:32px; padding:4px 10px }
-.row { display:flex; align-items:center; gap:8px; padding:10px; margin-bottom:6px; background:var(--surface); border-radius:12px; content-visibility:auto; contain-intrinsic-size:auto 60px }
-.row > .grow { flex:1; min-width:0 }
+.banner.install { display:flex; align-items:center; gap:var(--s2) }
+.banner.install span { flex:1 }
+.banner .close { flex:none; width:44px; min-height:44px; padding:0; background:none; border:0; display:flex; align-items:center; justify-content:center }
+.list-row, .row, .prow { display:flex; align-items:center; gap:var(--s3); padding:var(--s3) 0; min-height:64px; border-bottom:1px solid var(--line); content-visibility:auto; contain-intrinsic-size:auto 64px }
+.list-row .grow, .row .grow, .prow .grow { flex:1; min-width:0 }
 .dim { color:var(--dim); font-size:14px }
 .err { color:var(--bad-text) }
 .bar { display:flex; gap:8px; margin:8px 0 }
 .set { display:grid; grid-template-columns: 28px 1fr 1fr 44px 44px; gap:6px; align-items:center; margin:4px 0 }
-.card { background:var(--surface); border-radius:12px; padding:10px; margin-bottom:10px }
+.card { background:var(--surface); border-radius:var(--r-md); padding:var(--s4); margin-bottom:var(--s3) }
 .card header { display:flex; align-items:center; gap:6px; margin-bottom:6px }
 .card header h2 { flex:1 }
 .banner ~ main { padding-top: 12px }
@@ -49,30 +52,42 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 .pill { border-radius:var(--r-full); background:var(--acc); border-color:var(--acc); font-weight:600; padding:6px 16px }
 .hdr { display:flex; align-items:center; gap:8px; margin:4px 0 12px }
 .hdr > h1 { margin:0; flex:1; min-width:0; overflow-wrap:anywhere }
-.hdr.bar3 > h1 { font-size:17px; text-align:center }
+.hdr.bar3 > h1 { font-size:17px; font-weight:600; letter-spacing:0; text-align:center }
 .stat { display:block; min-width:0 }
 .stat small { display:block; font-size:13px; color:var(--dim) }
-.stat b { font-size:20px; font-weight:600 }
+.stat b { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums }
 .empty { text-align:center; padding:32px 16px; color:var(--dim) }
 .empty h2 { color:var(--fg); margin:8px 0 }
-.empty p { margin:0 0 16px }
+.empty p { margin:0 0 16px; font-size:14px }
 .menu { position:relative }
-.menu ul { position:absolute; right:0; top:100%; z-index:5; margin:4px 0 0; padding:4px; list-style:none; min-width:160px; background:var(--surface-2); border-radius:12px; border:1px solid var(--line) }
-.menu ul.up { top:auto; bottom:100%; margin:0 0 4px }
-.menu li button { width:100%; text-align:left; background:none; border:0 }
+.menu ul { --dy:-4px; position:absolute; right:0; top:100%; z-index:5; margin:4px 0 0; padding:4px; list-style:none; min-width:160px; background:var(--surface-2); border-radius:var(--r-md); border:1px solid var(--line); box-shadow:var(--shadow-pop) }
+.menu ul.up { --dy:4px; top:auto; bottom:100%; margin:0 0 4px }
+.menu ul.closing { pointer-events:none }
+.menu li button.bad { color:var(--bad-text) }
+.menu li button { width:100%; min-height:44px; text-align:left; background:none; border:0 }
 .sheet-in:focus { outline:none }
 .sheet { position:fixed; inset:0; z-index:50; overflow-y:auto; overscroll-behavior:contain; background:var(--bg); padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px) }
 @media (prefers-reduced-motion: no-preference) {
   .sheet-in { animation: up var(--t-sheet) var(--ease-out) }
-  .menu ul { animation: fade var(--t-fast) var(--ease-out) }
+  .menu ul { animation: pop var(--t-fast) var(--ease-out) }
+  .menu ul.closing { animation: pop-out var(--t-exit) ease-in forwards }
+  .sheet.leaving .sheet-in { animation: out var(--t-exit) ease-in forwards }
   button, a { transition:transform var(--t-press) var(--ease-out) }
   button:not(:disabled):active, a:active { transform:scale(.97) }
 }
 @media (prefers-reduced-motion: reduce) {
   .sheet-in, .menu ul { animation: fade 100ms linear }
+  .menu ul.closing { animation: fade-out 100ms linear forwards }
+  .sheet.leaving .sheet-in { animation:none }
 }
+/* Exit: Sheet leaves a dead clone (.leaving) that plays this and is removed after --t-exit */
+.sheet.leaving { pointer-events:none; animation: fade-out var(--t-exit) ease-in forwards }
 @keyframes up { from { transform:translateY(24px); opacity:0 } }
 @keyframes fade { from { opacity:0 } }
+@keyframes fade-out { to { opacity:0 } }
+@keyframes pop { from { transform:translateY(var(--dy)); opacity:0 } }
+@keyframes pop-out { to { transform:translateY(var(--dy)); opacity:0 } }
+@keyframes out { to { transform:translateY(var(--dy,24px)); opacity:0 } }
 
 .summary { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:16px }
 .tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px }
@@ -111,13 +126,11 @@ input:focus-visible, select:focus-visible { outline-offset:0 }
 .search { display:flex; align-items:center; gap:8px; background:var(--surface); border-radius:12px; padding:0 12px; margin-bottom:8px; color:var(--dim) }
 .search input { background:none; border:0; padding:0 }
 select.full { width:100%; margin-bottom:8px }
-.sec { margin:16px 0 4px }
-.prow { display:flex; align-items:center; gap:12px; font-size:17px; border-bottom:1px solid var(--line); border-radius:0; padding:10px 0; min-height:76px; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 76px }
-.prow .grow { flex:1; min-width:0 }
+.sec, .sect { margin:var(--s5) 0 var(--s2); font-size:20px; font-weight:600 }
+.prow { font-size:17px; cursor:pointer }
 .prow .dim { display:block }
 
 .wide { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 }
-.sect { margin:16px 0 4px; font-size:20px }
 .sect.dim { font-size:15px; font-weight:500 }
 .rcard header { align-items:flex-start }
 .rcard header h2 { font-size:17px; font-weight:700; overflow-wrap:anywhere; padding-top:10px }
@@ -168,7 +181,7 @@ main:focus { outline:none }
   nav, .minibar { max-width:480px; margin-inline:auto }
 }
 @media (min-width:900px) {
-  .banner:not(:has(button)) { display:none }
+  .banner.install { display:none }
   main, main.withbar, .banner ~ main { padding:32px max(24px, calc((100vw - 720px) / 2)) }
   main.side, main.side.withbar, .banner ~ main.side { margin-left:232px; padding-inline:max(24px, calc((100vw - 232px - 720px) / 2)) }
   nav { left:0; right:auto; top:0; bottom:0; max-width:none; margin:0; width:232px; flex-direction:column; gap:4px; padding:16px; background:var(--bg); border:0; border-right:1px solid var(--line); box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; border-radius:0 }
@@ -184,7 +197,7 @@ main:focus { outline:none }
 @media (min-width:900px) {
   /* T21: sheets are centred modals; .sheet is the backdrop, .sheet-in the dialog */
   .sheet { display:flex; align-items:center; justify-content:center; padding:24px; overflow:hidden; background:var(--scrim) }
-  .sheet-in { width:min(560px, 100vw - 48px); max-height:min(720px, 100vh - 48px); overflow-y:auto; overscroll-behavior:contain; background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:0 24px 24px }
+  .sheet-in { --dy:8px; width:min(560px, 100vw - 48px); max-height:min(720px, 100vh - 48px); overflow-y:auto; overscroll-behavior:contain; background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:0 24px 24px }
   .sheet-in > .hdr:first-child { position:sticky; top:0; z-index:3; background:var(--bg); margin:0 0 12px; padding:16px 0 8px }
 }
 @media (min-width:900px) and (prefers-reduced-motion: no-preference) {

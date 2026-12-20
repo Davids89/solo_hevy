@@ -13,6 +13,8 @@ import { fmtLive, type Active } from './logic.ts'
 import './style.css'
 
 const standalone = matchMedia('(display-mode: standalone)').matches
+const BANNER_KEY = 'hideInstallBanner'
+const bannerHidden = () => { try { return sessionStorage.getItem(BANNER_KEY) === '1' } catch { return false } }
 
 // A new service worker is never applied automatically (it would reload mid-workout).
 function useUpdate() {
@@ -66,6 +68,7 @@ function App() {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const update = useUpdate()
+  const [hideInstall, setHideInstall] = useState(bannerHidden)
 
   useEffect(() => {
     addEventListener('hashchange', () => setHash(location.hash))
@@ -97,9 +100,12 @@ function App() {
       <a class="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>
         Skip to content
       </a>
-      {!standalone && (
-        <div class="banner">
-          Add this app to the Home Screen first (Share, then Add to Home Screen). Data in a Safari tab is separate from the installed app.
+      {!standalone && !hideInstall && (
+        <div class="banner install">
+          <span>Add this app to the Home Screen first (Share, then Add to Home Screen). Data in a Safari tab is separate from the installed app.</span>
+          <button class="close" aria-label="Dismiss" onClick={() => { try { sessionStorage.setItem(BANNER_KEY, '1') } catch {} setHideInstall(true) }}>
+            <Icon name="close" />
+          </button>
         </div>
       )}
       {update && (
