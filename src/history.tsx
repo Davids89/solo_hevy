@@ -115,8 +115,8 @@ function Detail({ id }: { id: string }) {
         <div class="card" key={i}>
           <header><Thumb id={e.exerciseId} name={e.name} size={44} /><h2>{e.name}</h2></header>
           {e.sets.map((_, k) => (
-            <div class="set" style="grid-template-columns:28px 1fr 1fr" key={k}>
-              <span class="dim">{k + 1}</span>
+            <div class="wset rset" key={k}>
+              <span class="dim wn">{k + 1}</span>
               <input aria-label={`Set ${k + 1} kg`} inputMode="decimal" value={edit[i]?.[k]?.kg} onInput={(ev) => upd(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
               <input aria-label={`Set ${k + 1} reps`} inputMode="numeric" value={edit[i]?.[k]?.reps} onInput={(ev) => upd(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
             </div>

@@ -37,7 +37,6 @@ button.bad { background:none; border-color:transparent; color:var(--bad-text) }
 .dim { color:var(--dim); font-size:14px }
 .err { color:var(--bad-text) }
 .bar { display:flex; gap:8px; margin:8px 0 }
-.set { display:grid; grid-template-columns: 28px 1fr 1fr 44px 44px; gap:6px; align-items:center; margin:4px 0 }
 .card { background:var(--surface); border-radius:var(--r-md); padding:var(--s4); margin-bottom:var(--s3) }
 .card header { display:flex; align-items:center; gap:6px; margin-bottom:6px }
 .card header h2 { flex:1 }
@@ -143,7 +142,8 @@ select.full { width:100%; margin-bottom:8px }
 .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
 .notice span { flex:1 1 100% }
 .notice a { color:var(--acc-text); min-height:44px; display:inline-flex; align-items:center }
-.wcard { content-visibility:auto; contain-intrinsic-size:auto 300px; padding:16px; cursor:pointer }
+.wcard { content-visibility:auto; contain-intrinsic-size:auto 300px; cursor:pointer }
+.wn { text-align:center }
 .wcard h2 { font-size:20px; font-weight:700; overflow-wrap:anywhere }
 .wcard .stats { display:flex; gap:24px; margin:12px 0 }
 .wcard .ex { display:flex; align-items:center; gap:12px; margin-bottom:10px; min-width:0 }
