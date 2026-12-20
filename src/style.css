@@ -133,7 +133,6 @@ select.full { width:100%; margin-bottom:8px }
 
 /* routines */
 .wide { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 }
-.sect.dim { font-size:15px; font-weight:500 }
 .rcard header { align-items:flex-start }
 .rcard header h2 { font-size:17px; font-weight:700; overflow-wrap:anywhere; padding-top:10px }
 .rcard .names { margin:4px 0 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }

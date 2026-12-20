@@ -30,7 +30,7 @@ function List() {
         <EmptyState title="No routines yet" text="Save your usual exercises as a routine to start it in one tap." action={{ label: 'New Routine', onClick: add }} />
       ) : (
         <>
-          <h2 class="sect dim">My Routines ({rs.length})</h2>
+          <h2 class="sect">My Routines ({rs.length})</h2>
           <div class="rgrid">
           {rs.map((r) => (
             <div class="card rcard" key={r.id}>
@@ -38,7 +38,7 @@ function List() {
                 <h2>{r.name}</h2>
                 <Menu label={`Options for ${r.name}`} items={[
                   { label: 'Edit', onClick: () => (location.hash = `#/routines/${r.id}`) },
-                  { label: 'Delete', onClick: () => del(r) },
+                  { label: 'Delete', onClick: () => del(r), danger: true },
                 ]} />
               </header>
               <div class="dim names">{r.items.map((i) => names.get(i.exerciseId)).filter(Boolean).join(', ')}</div>
@@ -117,7 +117,7 @@ function Editor({ id }: { id: string }) {
         right={
           <>
             <button class="pill" disabled={!valid} onClick={save}>Save</button>
-            {!isNew && <Menu label="Routine options" items={[{ label: 'Delete routine', onClick: del }]} />}
+            {!isNew && <Menu label="Routine options" items={[{ label: 'Delete routine', onClick: del, danger: true }]} />}
           </>
         }
       />
@@ -133,18 +133,18 @@ function Editor({ id }: { id: string }) {
               <Menu label={`Options for ${name}`} items={[
                 ...(i > 0 ? [{ label: 'Move up', onClick: () => move(i, -1) }] : []),
                 ...(i < d.items.length - 1 ? [{ label: 'Move down', onClick: () => move(i, 1) }] : []),
-                { label: 'Remove', onClick: () => setD({ ...d, items: d.items.filter((_, j) => j !== i) }) },
+                { label: 'Remove', onClick: () => setD({ ...d, items: d.items.filter((_, j) => j !== i) }), danger: true },
               ]} />
             </header>
             <div class="wset rset whead dim"><span>SET</span><span>KG</span><span>REPS</span></div>
             {it.sets.map((s, k) => (
               <SwipeRow class="wset rset" key={k} onDelete={() => delSet(i, k)}>
-                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => delSet(i, k) }]} />
+                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => delSet(i, k), danger: true }]} />
                 <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(e) => setSet(i, k, { kg: cleanNum(e.currentTarget.value, true) })} />
                 <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(e) => setSet(i, k, { reps: cleanNum(e.currentTarget.value, false) })} />
               </SwipeRow>
             ))}
-            <button class="wadd" onClick={() => setItem(i, (x) => ({ ...x, sets: [...x.sets, { reps: '', kg: '' }] }))}>+ Add Set</button>
+            <button class="wadd ghost" onClick={() => setItem(i, (x) => ({ ...x, sets: [...x.sets, { reps: '', kg: '' }] }))}>+ Add Set</button>
           </div>
         )
       })}

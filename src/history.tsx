@@ -108,7 +108,7 @@ function Detail({ id }: { id: string }) {
       <Header
         title={w.title}
         left={<RoundButton label="Back" icon="chevron-left" onClick={() => (location.hash = '#/history')} />}
-        right={<Menu items={[{ label: 'Delete', onClick: del }]} />}
+        right={<Menu items={[{ label: 'Delete', onClick: del, danger: true }]} />}
       />
       <p class="dim">{new Date(w.startedAt).toLocaleString()} · {fmtDuration(w.endedAt - w.startedAt)}</p>
       {w.exercises.map((e, i) => (

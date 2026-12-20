@@ -96,14 +96,14 @@ export function Workout() {
           <header>
             <Thumb id={e.exerciseId} name={e.name} />
             <h2 class="wname">{e.name}</h2>
-            <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) })) }]} />
+            <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) })), danger: true }]} />
           </header>
           <div class="wset whead dim"><span>SET</span><span>PREVIOUS</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span></div>
           {e.sets.map((s, k) => {
             const p = last.get(e.exerciseId)?.[k]
             return (
               <SwipeRow class={`wset ${s.done ? 'done' : ''}`} key={k} onDelete={() => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>
-                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) })) }]} />
+                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) })), danger: true }]} />
                 <span class="wprev dim">{p ? `${p.kg} kg x ${p.reps}` : '-'}</span>
                 <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
                 <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
