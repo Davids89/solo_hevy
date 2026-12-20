@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solo Hevy redesign v2 (mockup)</title>
+<style>
+/* Tokens: see docs/designs/design-system-v2.md. Every pair here is in the contrast table at the bottom. */
+:root {
+  color-scheme: dark;
+  --bg:#000; --surface:#1c1c1e; --surface-2:#2c2c2e;
+  --line:#2a2a2c; --line-strong:#7c7c82;
+  --fg:#fff; --dim:#9a9aa0;
+  --acc:#0a6cdc; --acc-text:#409cff;
+  --bad:#ff453a; --bad-text:#ff6961; --ok:#30d158; --warn:#ff9f0a;
+  --warn-bg:#3a2f0b; --warn-fg:#fff3c4;
+  --glass:rgba(28,28,30,.92); --done:#1f3727; --thumb-bg:#fff; --avatar:#6e6e73;
+  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-pill:999px;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+  --t-press:100ms; --t-fast:150ms; --t-sheet:220ms;
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+body { margin:0; background:#111; color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; padding:24px; display:flex; flex-wrap:wrap; gap:32px; align-items:flex-start; justify-content:center }
+h1,h2,h3,p { margin:0 }
+.note { width:100%; max-width:1000px; color:#c7c7cc; font-size:14px }
+.note b { color:#fff }
+/* phone frame */
+.phone { position:relative; width:390px; height:760px; background:var(--bg); border-radius:36px; border:1px solid #333; overflow:hidden }
+.phone > .cap { position:absolute; top:-22px; left:0; font-size:12px; color:#8e8e93 }
+.scroll { position:absolute; inset:0; overflow-y:auto; padding:44px 16px 120px }
+/* type */
+.title { font-size:28px; line-height:1.15; font-weight:700; letter-spacing:-.02em; margin:4px 0 16px }
+.sect { font-size:20px; font-weight:600; margin:24px 0 8px }
+.h { font-size:17px; font-weight:600 }
+.dim { color:var(--dim); font-size:14px }
+.num { font-variant-numeric:tabular-nums }
+/* controls */
+button { font:inherit; color:inherit; border:1px solid transparent; border-radius:var(--r-md); min-height:44px; padding:0 16px; background:var(--surface-2); font-weight:500; touch-action:manipulation; transition:background-color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out) }
+button:active { transform:scale(.97) }
+button.pri { background:var(--acc); color:#fff; font-size:17px; font-weight:600; min-height:48px; width:100% }
+button.ghost { background:transparent; color:var(--acc-text) }
+button.bad { color:var(--bad-text) }
+.round { width:44px; padding:0; border-radius:50%; display:inline-flex; align-items:center; justify-content:center }
+.pill { border-radius:var(--r-pill); background:var(--acc); color:#fff; font-weight:600; padding:0 20px }
+input { font:inherit; color:inherit; background:var(--surface-2); border:1px solid var(--line-strong); border-radius:var(--r-md); min-height:44px; padding:0 8px; width:100%; text-align:center }
+input::placeholder { color:#a1a1a6; opacity:1 }
+:focus-visible { outline:2px solid var(--acc-text); outline-offset:2px }
+input:focus { outline:2px solid var(--acc-text); outline-offset:0; border-color:transparent }
+svg { display:block }
+/* surfaces */
+.card { background:var(--surface); border-radius:var(--r-md); padding:16px; margin-bottom:12px }
+.thumb { width:40px; height:40px; border-radius:50%; background:var(--thumb-bg); flex:none }
+.thumb.i { background:var(--avatar); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600 }
+.ex { display:flex; align-items:center; gap:12px; margin-top:12px }
+.stats { display:flex; gap:24px; margin-top:12px }
+.stat small { display:block; font-size:13px; color:var(--dim) }
+.stat b { font-size:20px; font-weight:600 }
+/* bottom nav: glass + fallback */
+.tabs { position:absolute; z-index:40; left:16px; right:16px; bottom:16px; display:flex; padding:4px; border-radius:var(--r-pill); background:var(--surface); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.5) }
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) {
+  .tabs { background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%) }
+}
+.nofx .tabs { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none }
+.tabs a { flex:1; min-height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:var(--r-pill); font-size:12px; font-weight:600; color:var(--dim); text-decoration:none; transition:background-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out) }
+.tabs a.on { color:var(--acc-text); background:rgba(255,255,255,.1) }
+.mini { position:absolute; z-index:39; left:16px; right:16px; bottom:86px; min-height:48px; display:flex; align-items:center; gap:8px; padding:0 8px 0 16px; border-radius:var(--r-pill); background:var(--surface); box-shadow:inset 0 0 0 1px rgba(255,255,255,.08) }
+@supports (backdrop-filter:blur(1px)) { .mini { background:var(--glass); backdrop-filter:blur(24px) saturate(180%) } }
+.mini .dot { width:10px; height:10px; border-radius:50%; background:var(--ok) }
+/* workout */
+.wset { display:grid; grid-template-columns:44px minmax(0,1fr) 56px 56px 44px; gap:6px; align-items:center; padding:2px; border-radius:var(--r-md) }
+.wset.done { background:var(--done) }
+.wset .prev { font-size:13px; color:var(--dim); text-align:center }
+.wnum { width:44px; padding:0; background:var(--surface-2); border-radius:var(--r-sm); font-weight:600 }
+.wck { padding:0; width:44px }
+.wset.done .wck { background:var(--ok); color:#000 }
+.head { display:grid; grid-template-columns:44px minmax(0,1fr) 56px 56px 44px; gap:6px; font-size:13px; text-align:center; color:var(--dim); margin-bottom:4px }
+.bar3 { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px }
+/* banner */
+.banner { background:var(--warn-bg); color:var(--warn-fg); font-size:14px; padding:8px 16px; margin:-44px -16px 16px; padding-top:44px }
+/* desktop */
+.desk { width:860px; height:520px; background:var(--bg); border:1px solid #333; border-radius:12px; display:flex; overflow:hidden; position:relative }
+.side { width:232px; border-right:1px solid var(--line); padding:16px; display:flex; flex-direction:column; gap:4px }
+.side a { display:flex; gap:12px; align-items:center; min-height:44px; padding:0 12px; border-radius:var(--r-md); color:var(--dim); text-decoration:none; font-size:17px }
+.side a.on { color:var(--acc-text); background:var(--surface-2) }
+.dmain { flex:1; padding:32px; overflow:hidden }
+.dlg { position:absolute; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center }
+.dlg > div { width:420px; background:var(--bg); border:1px solid var(--line); border-radius:var(--r-lg); padding:24px; box-shadow:0 16px 48px rgba(0,0,0,.6) }
+/* contrast table */
+table { border-collapse:collapse; font-size:13px; width:100% }
+td,th { border-bottom:1px solid #333; padding:4px 8px; text-align:left }
+.ok { color:#30d158 } .no { color:#ff6961 }
+.wrap { width:100%; max-width:1000px }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important } }
+</style>
+
+<p class="note"><b>Redesign v2 mockup.</b> Same identity as today (black, iOS greys, blue, floating pill tabs); cleaner hierarchy, glass tab bar, every colour pair AA. The Home phone has white exercise thumbnails scrolling under the tab bar on purpose: that is the worst case for translucency. Toggle: <label><input type="checkbox" id="fx" style="width:auto;min-height:0" onchange="document.body.classList.toggle('nofx',this.checked)"> simulate no backdrop-filter (fallback)</label></p>
+
+<div class="phone"><span class="cap">Home (#/history)</span>
+  <div class="scroll">
+    <div class="banner">Add this app to the Home Screen first (Share, then Add to Home Screen).</div>
+    <h1 class="title">Home</h1>
+    <div class="card">
+      <h2 class="h" style="font-size:20px">Espaldas</h2><p class="dim">5 days ago</p>
+      <div class="stats"><span class="stat"><small>Time</small><b class="num">1h 10min</b></span><span class="stat"><small>Volume</small><b class="num">4,311 kg</b></span></div>
+      <div class="ex"><span class="thumb"></span><span>3 sets Lat pulldown</span></div>
+      <div class="ex"><span class="thumb"></span><span>4 sets Seated row</span></div>
+      <div class="ex"><span class="thumb i">F</span><span>2 sets Face pull</span></div>
+      <p class="dim" style="margin-top:12px">See 3 more exercises</p>
+    </div>
+    <div class="card">
+      <h2 class="h" style="font-size:20px">Piernas</h2><p class="dim">8 days ago</p>
+      <div class="stats"><span class="stat"><small>Time</small><b class="num">58min</b></span><span class="stat"><small>Volume</small><b class="num">6,020 kg</b></span></div>
+      <div class="ex"><span class="thumb"></span><span>5 sets Squat</span></div>
+      <div class="ex"><span class="thumb"></span><span>3 sets Leg press</span></div>
+    </div>
+    <div class="card" style="background:#fff;height:120px"></div>
+  </div>
+  <div class="mini"><span class="dot"></span><b>Workout</b><span class="num" style="color:var(--acc-text)">12:04</span><span class="dim" style="flex:1">2 exercises</span><button class="round bad" aria-label="Discard workout" style="background:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>
+  <nav class="tabs" aria-label="Main">
+    <a class="on" href="#" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Home</a>
+    <a href="#"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Workout</a>
+    <a href="#"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</a>
+  </nav>
+</div>
+
+<div class="phone"><span class="cap">Active workout (#/workout)</span>
+  <div class="scroll" style="padding-bottom:24px">
+    <div class="bar3"><button class="round" aria-label="Minimise workout"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><h1 class="h">Log Workout</h1><button class="pill">Finish</button></div>
+    <div class="stats" style="justify-content:space-between;margin:0 0 16px;border-bottom:1px solid var(--line);padding-bottom:12px"><span class="stat"><small>Duration</small><b class="num" style="color:var(--acc-text)">12:04</b></span><span class="stat"><small>Volume</small><b class="num">1,240 kg</b></span><span class="stat"><small>Sets</small><b class="num">5</b></span></div>
+    <div class="card">
+      <div class="ex" style="margin:0 0 12px"><span class="thumb"></span><h2 class="h" style="flex:1;color:var(--acc-text)">Bench press</h2><button class="round" aria-label="Options" style="background:none">...</button></div>
+      <div class="head"><span>SET</span><span>PREVIOUS</span><span>KG</span><span>REPS</span><span>OK</span></div>
+      <div class="wset done"><button class="wnum">1</button><span class="prev num">60 kg x 8</span><input value="60" aria-label="Set 1 kg"><input value="8" aria-label="Set 1 reps"><button class="wck" aria-label="Set 1 done" aria-pressed="true">&#10003;</button></div>
+      <div class="wset"><button class="wnum">2</button><span class="prev num">60 kg x 8</span><input placeholder="kg" aria-label="Set 2 kg"><input placeholder="reps" aria-label="Set 2 reps"><button class="wck" aria-label="Set 2 done" aria-pressed="false">&#10003;</button></div>
+      <button class="ghost" style="width:100%;margin-top:8px">+ Add Set</button>
+    </div>
+    <button class="pri">+ Add Exercise</button>
+    <button class="bad" style="width:100%;margin-top:8px;background:none">Discard Workout</button>
+  </div>
+</div>
+
+<div class="phone"><span class="cap">Profile (#/profile)</span>
+  <div class="scroll">
+    <div class="bar3"><h1 class="title" style="margin:0">Profile</h1><button class="round" aria-label="Settings">&#9881;</button></div>
+    <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><span class="stat"><small>Total workouts</small><b class="num">42</b></span><span class="stat"><small>This week</small><b class="num">3</b></span><span class="stat"><small>Time this week</small><b class="num">3h 20min</b></span><span class="stat"><small>Volume this week</small><b class="num">14,100 kg</b></span></div>
+    <div class="card"><p class="h">Sync</p><p class="dim" style="margin:4px 0 12px">Signed in. Last sync 2 min ago.</p><button class="bad" style="width:100%">Sign out</button></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="card" style="margin:0;min-height:72px"><p class="h">Exercises</p></div>
+      <div class="card" style="margin:0;min-height:72px"><p class="h">Backup</p><p class="dim" style="color:var(--warn)">Overdue</p></div>
+    </div>
+  </div>
+  <nav class="tabs"><a href="#">Home</a><a href="#">Workout</a><a class="on" href="#" aria-current="page">Profile</a></nav>
+</div>
+
+<div class="desk" style="width:860px">
+  <nav class="side" aria-label="Main"><b style="padding:0 12px 12px;font-size:17px">Solo Hevy</b><a class="on" href="#">Home</a><a href="#">Workout</a><a href="#">Profile</a></nav>
+  <div class="dmain"><h1 class="title">Workout</h1><div class="card"><h2 class="h">Push day</h2><p class="dim">Bench press, Overhead press, Triceps</p><button class="pri" style="margin-top:12px">Start Routine</button></div></div>
+  <div class="dlg"><div><h2 class="h" style="font-size:20px;margin-bottom:12px">Add Exercise</h2><input placeholder="Search" style="text-align:left;padding:0 12px"><p class="dim" style="margin-top:12px">Centred dialog, 16 px radius, scrim rgba(0,0,0,.6).</p></div></div>
+</div>
+
+<div class="wrap">
+<h2 class="h" style="margin:16px 0 8px">Contrast (computed, WCAG 2.x relative luminance)</h2>
+<table>
+<tr><th>Pair (text on background)</th><th>Ratio</th><th>Need</th><th>Result</th></tr>
+<tr><td>fg #fff on bg #000 / surface #1c1c1e</td><td>21.0 / 17.0</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>dim #9a9aa0 on bg / surface / surface-2 / done</td><td>7.50 / 6.08 / 4.98 / 4.59</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>acc-text #409cff on bg / surface / surface-2 / done</td><td>7.42 / 6.01 / 4.92 / 4.54</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>white on acc #0a6cdc (buttons)</td><td>5.01</td><td>4.5</td><td class="ok">pass (old #0a84ff: 3.65)</td></tr>
+<tr><td>bad-text #ff6961 on surface / surface-2</td><td>6.03 / 4.94</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>black on bad #ff453a (swipe Delete) / on ok #30d158 (check)</td><td>6.16 / 10.39</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>warn #ff9f0a on bg / surface</td><td>10.22 / 8.28</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>banner #fff3c4 on #3a2f0b</td><td>11.86</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>Tab bar worst case (glass .92 over white): dim / acc-text / fg</td><td>4.84 / 4.79 / 13.55</td><td>4.5</td><td class="ok">pass</td></tr>
+<tr><td>Input border line-strong #7c7c82 on surface-2 / surface / bg (UI)</td><td>3.36 / 4.10 / 5.06</td><td>3.0</td><td class="ok">pass (old #2a2a2c: 1.03)</td></tr>
+<tr><td>Focus ring acc-text on bg</td><td>7.42</td><td>3.0</td><td class="ok">pass</td></tr>
+</table>
+</div>
