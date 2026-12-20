@@ -79,10 +79,10 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
   .sheet-in, .menu ul { animation: fade 100ms linear }
   .menu ul.closing { animation: fade-out 100ms linear forwards }
   .sheet.leaving .sheet-in { animation:none }
-  .sheet.leaving { animation-duration:100ms }
 }
 /* Exit: Sheet leaves a dead clone (.leaving) that plays this and is removed after --t-exit */
 .sheet.leaving { pointer-events:none; animation: fade-out var(--t-exit) ease-in forwards }
+@media (prefers-reduced-motion: reduce) { .sheet.leaving { animation-duration:100ms } }
 @keyframes up { from { transform:translateY(24px); opacity:0 } }
 @keyframes fade { from { opacity:0 } }
 @keyframes fade-out { to { opacity:0 } }
