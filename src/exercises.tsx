@@ -76,7 +76,7 @@ export function useExercises() {
 const match = (e: Exercise, q: string) => e.name.toLowerCase().includes(q.trim().toLowerCase())
 
 /** Name + muscle form shared by the Picker and the Exercises screen. Validates, saves, then calls onSaved. */
-function ExerciseForm({ start, isNew, list, onSaved, onCancel }: { start: Exercise; isNew: boolean; list: Exercise[]; onSaved: (e: Exercise) => void; onCancel: () => void }) {
+function ExerciseForm({ start, isNew, list, onSaved, onCancel, modal }: { start: Exercise; isNew: boolean; list: Exercise[]; onSaved: (e: Exercise) => void; onCancel: () => void; modal?: boolean }) {
   const [form, setForm] = useState(start)
   const [err, setErr] = useState('')
   async function save() {
@@ -87,7 +87,11 @@ function ExerciseForm({ start, isNew, list, onSaved, onCancel }: { start: Exerci
     await (await dbp).put('exercises', saved)
     onSaved(saved)
   }
-  return (
+  const cancel = () => {
+    if (modal && JSON.stringify(form) !== JSON.stringify(start) && !confirm('Discard changes?')) return
+    onCancel()
+  }
+  const card = (
     <div class="card">
       <input aria-label="Name" placeholder="Name" value={form.name} onInput={(e) => setForm({ ...form, name: e.currentTarget.value })} />
       <div class="bar">
@@ -95,19 +99,20 @@ function ExerciseForm({ start, isNew, list, onSaved, onCancel }: { start: Exerci
           {MUSCLES.map((m) => <option>{m}</option>)}
         </select>
         <button class="pri" onClick={save}>{isNew ? 'Add' : 'Save'}</button>
-        <button onClick={onCancel}>Cancel</button>
+        <button onClick={cancel}>Cancel</button>
       </div>
       {err && <div class="err">{err}</div>}
     </div>
   )
+  return modal ? <Sheet label={isNew ? 'New Exercise' : 'Edit Exercise'} onClose={cancel}><Header title={isNew ? 'New Exercise' : 'Edit Exercise'} />{card}</Sheet> : card
 }
 
 const blank = (name = ''): Exercise => ({ id: uid(), name, muscle: MUSCLES[0], builtin: false })
 
 function PickRow({ e, onPick }: { e: Exercise; onPick: (e: Exercise) => void }) {
   return (
-    <div class="prow" role="button" tabIndex={0} onClick={() => onPick(e)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), onPick(e))}>
-      <Thumb id={e.id} name={e.name} size={56} />
+    <div class="list-row pick" role="button" tabIndex={0} onClick={() => onPick(e)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), onPick(e))}>
+      <Thumb id={e.id} name={e.name} />
       <span class="grow">{e.name}<span class="dim">{e.muscle}</span></span>
     </div>
   )
@@ -205,20 +210,20 @@ export function Exercises() {
       <input ref={file} type="file" accept="image/*" hidden onChange={onPhoto} />
       {msg && <div class="err">{msg}</div>}
       {form ? (
-        <ExerciseForm key={form.id} start={form} isNew={isNew} list={list} onSaved={() => { setForm(null); reload() }} onCancel={() => setForm(null)} />
+        <ExerciseForm key={form.id} start={form} isNew={isNew} list={list} modal={matchMedia('(min-width:900px)').matches} onSaved={() => { setForm(null); reload() }} onCancel={() => setForm(null)} />
       ) : (
         <input type="search" aria-label="Search exercise" placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       )}
       {shown.map((e) => (
-        <div class="row xrow" key={e.id}>
-          <Thumb id={e.id} name={e.name} size={56} />
+        <div class="list-row xrow" key={e.id}>
+          <Thumb id={e.id} name={e.name} />
           <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
           <Menu
             label={`Options for ${e.name}`}
             items={[
               { label: 'Photo', onClick: () => { target.current = e.id; file.current!.click() } },
               ...(photos.has(e.id) ? [{ label: 'Remove photo', onClick: () => void setPhoto(e.id) }] : []),
-              ...(e.builtin ? [] : [{ label: 'Edit', onClick: () => open(e) }, { label: 'Delete', onClick: () => void del(e) }]),
+              ...(e.builtin ? [] : [{ label: 'Edit', onClick: () => open(e) }, { label: 'Delete', onClick: () => void del(e), danger: true }]),
             ]}
           />
         </div>

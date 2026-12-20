@@ -52,7 +52,7 @@ function List() {
         <EmptyState title="No workouts yet" text="Start a workout from the Workout tab" action={{ label: 'Go to Workout', onClick: () => (location.hash = '#/routines') }} />
       )}
       {rows.map((w) => (
-        <div class="card wcard" key={w.id} role="link" tabIndex={0} onClick={() => open(w.id)} onKeyDown={(ev) => ev.key === 'Enter' && ev.target === ev.currentTarget && open(w.id)}>
+        <div class="card wcard" key={w.id} role="link" tabIndex={0} onClick={() => open(w.id)} onKeyDown={(ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === ev.currentTarget) { ev.preventDefault(); open(w.id) } }}>
           <h2>{w.title}</h2>
           <div class="dim">{fmtRelDate(w.startedAt, Date.now())}</div>
           <div class="stats">
@@ -108,15 +108,15 @@ function Detail({ id }: { id: string }) {
       <Header
         title={w.title}
         left={<RoundButton label="Back" icon="chevron-left" onClick={() => (location.hash = '#/history')} />}
-        right={<Menu items={[{ label: 'Delete', onClick: del }]} />}
+        right={<Menu items={[{ label: 'Delete', onClick: del, danger: true }]} />}
       />
       <p class="dim">{new Date(w.startedAt).toLocaleString()} · {fmtDuration(w.endedAt - w.startedAt)}</p>
       {w.exercises.map((e, i) => (
         <div class="card" key={i}>
           <header><Thumb id={e.exerciseId} name={e.name} size={44} /><h2>{e.name}</h2></header>
           {e.sets.map((_, k) => (
-            <div class="set" style="grid-template-columns:28px 1fr 1fr" key={k}>
-              <span class="dim">{k + 1}</span>
+            <div class="wset rset" key={k}>
+              <span class="dim wn">{k + 1}</span>
               <input aria-label={`Set ${k + 1} kg`} inputMode="decimal" value={edit[i]?.[k]?.kg} onInput={(ev) => upd(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
               <input aria-label={`Set ${k + 1} reps`} inputMode="numeric" value={edit[i]?.[k]?.reps} onInput={(ev) => upd(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
             </div>

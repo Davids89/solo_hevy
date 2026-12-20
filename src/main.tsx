@@ -13,6 +13,8 @@ import { fmtLive, type Active } from './logic.ts'
 import './style.css'
 
 const standalone = matchMedia('(display-mode: standalone)').matches
+const BANNER_KEY = 'hideInstallBanner'
+const bannerHidden = () => { try { return sessionStorage.getItem(BANNER_KEY) === '1' } catch { return false } }
 
 // A new service worker is never applied automatically (it would reload mid-workout).
 function useUpdate() {
@@ -66,6 +68,7 @@ function App() {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const update = useUpdate()
+  const [hideInstall, setHideInstall] = useState(bannerHidden)
 
   useEffect(() => {
     addEventListener('hashchange', () => setHash(location.hash))
@@ -94,9 +97,15 @@ function App() {
   )
   return (
     <>
-      {!standalone && (
-        <div class="banner">
-          Add this app to the Home Screen first (Share, then Add to Home Screen). Data in a Safari tab is separate from the installed app.
+      <a class="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>
+        Skip to content
+      </a>
+      {!standalone && !hideInstall && (
+        <div class="banner install">
+          <span>Add this app to the Home Screen first (Share, then Add to Home Screen). Data in a Safari tab is separate from the installed app.</span>
+          <button class="close" aria-label="Dismiss" onClick={() => { try { sessionStorage.setItem(BANNER_KEY, '1') } catch {} setHideInstall(true) }}>
+            <Icon name="close" />
+          </button>
         </div>
       )}
       {update && (
@@ -104,13 +113,14 @@ function App() {
           Update available. <button onClick={update}>Update now</button> (reloads the page)
         </div>
       )}
-      <main class={busy && page !== 'workout' ? 'withbar' : ''}>
+      <main id="main" tabIndex={-1} class={(busy && page !== 'workout' ? 'withbar ' : '') + (showTabs ? 'side' : '')}>
         {page === 'workout' ? <Workout /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : page === 'profile' ? <Profile /> : <History id={arg} />}
       </main>
       <Lightbox />
       {busy && page !== 'workout' && <MiniBar lifted={showTabs} onDiscard={() => setBusy(false)} />}
       {showTabs && (
-        <nav>
+        <nav aria-label="Main">
+          <a class="brand" href="#/history">Solo Hevy</a>
           {nav('history', 'Home', 'home')}
           {nav('routines', 'Workout', 'dumbbell')}
           {nav('profile', 'Profile', 'person')}
