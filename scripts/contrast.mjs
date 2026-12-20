@@ -21,6 +21,7 @@ const c = (name) => { if (!tok[name]) throw new Error('missing token --' + name)
 const white = [255, 255, 255, 1]
 // glass bar over the worst background, a pure white thumbnail
 const glass = over(c('glass'), white)
+const glassOn = over(c('hl'), glass) // active tab pill on top of the glass
 
 // [foreground, background, minimum ratio, label]
 const pairs = [
@@ -44,6 +45,7 @@ const pairs = [
   [c('bg'), c('bad'), 4.5, 'Delete label / bad'],
   [c('dim'), glass, 4.5, 'dim / glass over white'],
   [c('acc-text'), glass, 4.5, 'acc-text / glass over white'],
+  [c('acc-text'), glassOn, 4.5, 'active tab label / pill / glass over white'],
   [c('fg'), glass, 13, 'fg / glass over white'],
   [c('line-strong'), c('surface-2'), 3, 'input border / surface-2'],
   [c('line-strong'), c('surface'), 3, 'input border / surface'],

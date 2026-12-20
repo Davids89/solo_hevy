@@ -4,7 +4,7 @@
   --fg:#fff; --dim:#9a9aa0; --acc:#0a6cdc; --acc-text:#409cff; --bad:#ff453a; --bad-text:#ff6961;
   --ok:#30d158; --warn:#ff9f0a; --warn-bg:#3a2f0b; --warn-fg:#fff3c4; --done:#1f3727;
   /* Glass: do not lower the alpha below .92 without re-running the contrast table (npm test) */
-  --glass:rgba(28,28,30,.92); --avatar:#6e6e73; --thumb-bg:#fff; --scrim:rgba(0,0,0,.6); --hl:rgba(255,255,255,.10);
+  --glass:rgba(28,28,30,.92); --avatar:#6e6e73; --thumb-bg:#fff; --scrim:rgba(0,0,0,.6); --hl:rgba(0,0,0,.3);
   --shadow-bar:0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); --shadow-pop:0 16px 48px rgba(0,0,0,.6);
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
   --r-sm:8px; --r-md:12px; --r-lg:16px; --r-full:999px;
@@ -24,11 +24,11 @@ input, select { border-color:var(--line-strong) }
 input { width:100%; min-width:0 }
 button { background:var(--surface); font-size:17px; font-weight:500 }
 button, a { -webkit-tap-highlight-color:transparent; touch-action:manipulation }
-button.pri { background:var(--acc); border-color:var(--acc); font-weight:600; min-height:48px }
+button.pri { color:var(--fg); background:var(--acc); border-color:var(--acc); font-weight:600; min-height:48px }
 button.ghost { background:none; border-color:transparent; color:var(--acc-text) }
 button.bad { background:none; border-color:transparent; color:var(--bad-text) }
 .banner { display:block; background:var(--warn-bg); color:var(--warn-fg); padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; font-size:14px; text-decoration:none }
-.banner button { min-height:32px; padding:4px 10px }
+.banner button { min-height:44px; padding:4px 10px }
 .banner.install { display:flex; align-items:center; gap:var(--s2) }
 .banner.install span { flex:1 }
 .banner .close { flex:none; width:44px; min-height:44px; padding:0; background:none; border:0; display:flex; align-items:center; justify-content:center }
@@ -49,7 +49,7 @@ span.thumb { background:var(--avatar); color:var(--fg); display:flex; align-item
 :focus-visible { outline:2px solid var(--acc-text); outline-offset:2px }
 button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--dim); border-color:var(--line) }
 .round { width:44px; padding:0; border-radius:50%; background:var(--surface-2); display:inline-flex; align-items:center; justify-content:center; flex:none }
-.pill { border-radius:var(--r-full); background:var(--acc); border-color:var(--acc); font-weight:600; padding:6px 16px }
+.pill { color:var(--fg); border-radius:var(--r-full); background:var(--acc); border-color:var(--acc); font-weight:600; padding:6px 16px }
 .hdr { display:flex; align-items:center; gap:8px; margin:4px 0 12px }
 .hdr > h1 { margin:0; flex:1; min-width:0; overflow-wrap:anywhere }
 .hdr.bar3 > h1 { font-size:17px; font-weight:600; letter-spacing:0; text-align:center }
@@ -79,6 +79,7 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
   .sheet-in, .menu ul { animation: fade 100ms linear }
   .menu ul.closing { animation: fade-out 100ms linear forwards }
   .sheet.leaving .sheet-in { animation:none }
+  .sheet.leaving { animation-duration:100ms }
 }
 /* Exit: Sheet leaves a dead clone (.leaving) that plays this and is removed after --t-exit */
 .sheet.leaving { pointer-events:none; animation: fade-out var(--t-exit) ease-in forwards }
@@ -94,6 +95,7 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 .tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px }
 .tile { display:flex; flex-direction:column; gap:4px; justify-content:center; min-height:64px; padding:var(--s3) var(--s4); background:var(--surface); border-radius:var(--r-md); color:var(--fg); font-size:17px; font-weight:600; text-decoration:none }
 .tile small { font-size:13px; font-weight:400 }
+.card p a { display:inline-flex; align-items:center; min-height:44px }
 .warn { color:var(--warn); font-weight:600 }
 
 /* workout */
@@ -156,7 +158,7 @@ button.full { width:100% }
 /* Mini-bar for the open workout (T4) */
 main.withbar { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88px + 56px) }
 .minibar { position:fixed; z-index:39; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; align-items:center; background:var(--surface); box-shadow:var(--shadow-bar); border-radius:var(--r-full); min-height:48px }
-.minibar.lifted { bottom:calc(max(16px, env(safe-area-inset-bottom)) + 70px) }
+.minibar.lifted { bottom:calc(max(16px, env(safe-area-inset-bottom)) + 72px) }
 .minibar a { flex:1; min-width:0; display:flex; align-items:center; gap:8px; min-height:48px; padding:0 8px 0 16px; color:var(--fg); text-decoration:none; font-size:15px }
 .minibar .dot { flex:none; width:10px; height:10px; border-radius:50%; background:var(--ok) }
 .minibar .mtime { color:var(--acc-text); font-variant-numeric:tabular-nums }
@@ -173,9 +175,10 @@ main.withbar { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88p
 
 /* Glass tab bar and mini-bar (T26). Solid --surface above is the fallback. */
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  @media (prefers-reduced-transparency: no-preference) {
-    nav, .minibar { background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%) }
-  }
+  nav, .minibar { background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%) }
+}
+@media (prefers-reduced-transparency: reduce) {
+  nav, .minibar { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none }
 }
 
 /* Desktop (T20): sidebar + centred column. Below 900px nothing changes. */
