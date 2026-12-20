@@ -4,6 +4,7 @@ import { cleanNum, toNum, type Routine } from './logic.ts'
 import { Picker, Thumb, useExercises } from './exercises.tsx'
 import { startWorkout } from './workout.tsx'
 import { EmptyState, Header, Icon, Menu, Sheet, SwipeRow } from './ui.tsx'
+import { useSynced } from './sync.ts'
 
 export function Routines({ id }: { id?: string }) {
   return id ? <Editor id={id} /> : <List />
@@ -12,7 +13,9 @@ export function Routines({ id }: { id?: string }) {
 function List() {
   const [rs, setRs] = useState<Routine[]>([])
   const [ex] = useExercises()
-  useEffect(() => void getLive('routines').then((l) => setRs(l.sort((a, b) => a.order - b.order))), [])
+  const reload = () => getLive('routines').then((l) => setRs(l.sort((a, b) => a.order - b.order)))
+  useEffect(() => void reload(), [])
+  useSynced(reload)
   const names = new Map(ex.map((e) => [e.id, e.name]))
   const add = () => (location.hash = '#/routines/new')
   async function del(r: Routine) {

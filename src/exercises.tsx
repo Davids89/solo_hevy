@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, delRow, getLive, loadPhotos, putRow, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
 import { fitSize, live, PHOTO_MAX_BYTES, recentExercises, type Exercise } from './logic.ts'
 import { Header, Icon, Menu, PillAction, RoundButton, Sheet } from './ui.tsx'
+import { useSynced } from './sync.ts'
 import { CREDITS } from './credits.ts'
 
 const HAS_IMG = new Set(CREDITS.map((c) => c.id))
@@ -70,6 +71,7 @@ export function useExercises() {
   const [list, setList] = useState<Exercise[]>([])
   const reload = () => getLive('exercises').then((l) => setList(l.sort((a, b) => a.name.localeCompare(b.name))))
   useEffect(() => void reload(), [])
+  useSynced(reload)
   return [list, reload] as const
 }
 

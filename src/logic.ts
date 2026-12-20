@@ -41,6 +41,11 @@ export function stripSync<T extends Sync>(row: T): Omit<T, keyof Sync> {
   for (const k of SYNC_KEYS) delete r[k]
   return r
 }
+/** Sync rule for one id: the strictly higher updatedAt wins, a tie keeps the cloud copy, a row missing on one side is copied. */
+export function merge<T extends Sync>(local: T | undefined, cloud: T | undefined): { row: T | undefined; from: 'local' | 'cloud' } {
+  if (!local || (cloud && (cloud.updatedAt ?? 0) >= (local.updatedAt ?? 0))) return { row: cloud, from: 'cloud' }
+  return { row: local, from: 'local' }
+}
 export type Photo = { exerciseId: string; dataUrl: string }
 export const PHOTO_MAX_PX = 800
 export const PHOTO_MAX_BYTES = 200_000

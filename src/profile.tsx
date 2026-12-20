@@ -3,20 +3,21 @@ import { getLive, getMeta } from './db.ts'
 import { backupDue, fmtDuration, fmtKg, weekSummary } from './logic.ts'
 import { Account } from './login.tsx'
 import { Header, RoundButton, StatBlock } from './ui.tsx'
+import { useSynced } from './sync.ts'
 
 export function Profile() {
   const [s, setS] = useState({ workouts: 0, ms: 0, volume: 0, total: 0 })
   const [last, setLast] = useState<number>()
   const [due, setDue] = useState(false)
-  useEffect(() => {
-    ;(async () => {
-      const all = await getLive('workouts')
-      const lastAt = await getMeta<number>('lastBackupAt')
-      setS(weekSummary(all, Date.now()))
-      setLast(lastAt)
-      setDue(backupDue(all.length > 0, lastAt, Date.now()))
-    })()
-  }, [])
+  async function load() {
+    const all = await getLive('workouts')
+    const lastAt = await getMeta<number>('lastBackupAt')
+    setS(weekSummary(all, Date.now()))
+    setLast(lastAt)
+    setDue(backupDue(all.length > 0, lastAt, Date.now()))
+  }
+  useEffect(() => void load(), [])
+  useSynced(load)
   return (
     <>
       <Header title="Profile" right={<RoundButton label="Settings" icon="gear" onClick={() => (location.hash = '#/settings')} />} />

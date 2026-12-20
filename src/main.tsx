@@ -9,7 +9,7 @@ import { History } from './history.tsx'
 import { Settings } from './settings.tsx'
 import { Profile } from './profile.tsx'
 import { Login } from './login.tsx'
-import { syncEnabled } from './sync.ts'
+import { startSync, syncEnabled } from './sync.ts'
 import { Icon, type IconName } from './ui.tsx'
 import { fmtLive, type Active } from './logic.ts'
 import './style.css'
@@ -75,6 +75,7 @@ function App() {
   useEffect(() => {
     addEventListener('hashchange', () => setHash(location.hash))
     askPersist()
+    startSync()
     // Reopen an unfinished workout on launch.
     getActive().then((a) => {
       if (a) location.hash = '#/workout'

@@ -1,5 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
-import { live, SCHEMA_VERSION, stamp, stripSync, tombstone, type Active, type Backup, type Exercise, type Routine, type Sync, type Workout } from './logic.ts'
+import { live, merge, SCHEMA_VERSION, stamp, stripSync, tombstone, type Active, type Backup, type Exercise, type Routine, type Sync, type Workout } from './logic.ts'
 
 const BUILTINS: [string, string][] = [
   ['Bench Press', 'Chest'], ['Incline Bench Press', 'Chest'], ['Dumbbell Fly', 'Chest'], ['Push-Up', 'Chest'],
@@ -53,19 +53,25 @@ export const dbp = openDB<Schema>('solo-hevy', 3, {
   },
 })
 
+/** Tells the sync engine (T16) that local data changed. */
+const wrote = () => dispatchEvent(new Event('sh-write'))
+
 export const uid = () => crypto.randomUUID()
 
 export const getMeta = async <T,>(k: string) => (await (await dbp).get('meta', k)) as T | undefined
 export const setMeta = async (k: string, v: unknown) => void (await (await dbp).put('meta', v, k))
 
 /** The only way screens write: stamps updatedAt + dirty. */
-export const putRow = async (store: Exclude<Store, 'photos'>, row: Exercise | Routine | Workout) =>
-  void (await (await dbp).put(store as any, stamp(row, Date.now()) as any))
+export const putRow = async (store: Exclude<Store, 'photos'>, row: Exercise | Routine | Workout) => {
+  await (await dbp).put(store as any, stamp(row, Date.now()) as any)
+  wrote()
+}
 /** Delete = keep the row as a tombstone. */
 export async function delRow(store: Exclude<Store, 'photos'>, id: string) {
   const d = await dbp
   const r = await d.get(store as any, id)
   if (r) await d.put(store as any, tombstone(r as object, Date.now()) as any)
+  wrote()
 }
 /** All rows of a store that are not tombstones. */
 export const getLive = async <S extends Exclude<Store, 'photos'>>(store: S) => live((await (await dbp).getAll(store)) as Sync[]) as Schema[S]['value'][]
@@ -85,6 +91,7 @@ export async function finishActive(w: Workout) {
   tx.objectStore('workouts').put(stamp(w, Date.now()))
   tx.objectStore('active').delete('current')
   await tx.done
+  wrote()
 }
 
 export async function usage(exerciseId: string) {
@@ -126,6 +133,7 @@ export async function replaceAll(b: Backup) {
   }
   for (const p of b.photos) ps.put(stamp({ dataUrl: p.dataUrl }, now), p.exerciseId)
   await tx.done
+  wrote()
   await loadPhotos()
 }
 
@@ -143,7 +151,38 @@ export async function setPhoto(id: string, url?: string) {
   if (url) tx.store.put(stamp({ dataUrl: url }, Date.now()), id)
   else if (await tx.store.get(id).then((r) => r && !r.deleted)) tx.store.put(tombstone({ dataUrl: '' }, Date.now()), id)
   await tx.done
+  wrote()
   if (url) photos.set(id, url)
   else photos.delete(id)
   dispatchEvent(new Event('photos'))
+}
+
+const TABLES = ['exercises', 'routines', 'workouts'] as const
+/** Dirty rows per synced table (photos are T18). */
+export async function getDirty(store: (typeof TABLES)[number]) {
+  return ((await (await dbp).getAll(store)) as ({ id: string } & Sync)[]).filter((r) => r.dirty)
+}
+export async function countDirty() {
+  return (await Promise.all(TABLES.map(getDirty))).reduce((n, l) => n + l.length, 0)
+}
+/** Marks rows clean, but only if they were not edited since they were uploaded. */
+export async function markClean(store: (typeof TABLES)[number], sent: { id: string; updatedAt?: number }[]) {
+  const tx = (await dbp).transaction(store, 'readwrite')
+  for (const r of sent) {
+    const cur = (await tx.store.get(r.id)) as (Sync & { id: string }) | undefined
+    if (cur && cur.updatedAt === r.updatedAt) tx.store.put({ ...cur, dirty: false } as any)
+  }
+  await tx.done
+}
+/** Applies a page of cloud rows with the sync rule. Returns true if local data changed. */
+export async function applyCloud(store: (typeof TABLES)[number], rows: { id: string; data: object; updated_at: number; deleted: boolean }[]) {
+  const tx = (await dbp).transaction(store, 'readwrite')
+  let changed = false
+  for (const c of rows) {
+    const cloud = { ...c.data, id: c.id, updatedAt: c.updated_at, deleted: c.deleted, dirty: false } as Sync & { id: string }
+    const m = merge((await tx.store.get(c.id)) as (Sync & { id: string }) | undefined, cloud)
+    if (m.from === 'cloud') tx.store.put(cloud as any), (changed = true)
+  }
+  await tx.done
+  return changed
 }

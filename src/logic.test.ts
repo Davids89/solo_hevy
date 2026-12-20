@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary } from './logic.ts'
+import { merge, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary } from './logic.ts'
 import type { Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
@@ -174,4 +174,16 @@ test('sign-in helpers', async () => {
   assert.match(authError({ name: 'AuthRetryableFetchError', status: 0 }, true), /No connection/)
   assert.match(authError({ status: 400 }, false), /No connection/)
   assert.doesNotMatch(authError({ status: 422 }, true), /exist|registered|account/i)
+})
+
+test('sync merge: higher wins, tie = cloud, tombstones follow updatedAt, missing side is copied', () => {
+  const a = (updatedAt: number, deleted = false, v = 'x') => ({ updatedAt, deleted, v })
+  assert.equal(merge(a(2, false, 'L'), a(1, false, 'C')).from, 'local')
+  assert.equal(merge(a(1, false, 'L'), a(2, false, 'C')).row?.v, 'C')
+  assert.deepEqual(merge(a(5, false, 'L'), a(5, false, 'C')), { row: a(5, false, 'C'), from: 'cloud' })
+  assert.equal(merge(a(3, true), a(2)).row?.deleted, true) // newer tombstone beats an edit
+  assert.equal(merge(a(2, true), a(3)).row?.deleted, false) // newer edit beats a tombstone
+  assert.equal(merge(undefined, a(1)).from, 'cloud')
+  assert.equal(merge(a(1), undefined).from, 'local')
+  assert.equal(merge<{ updatedAt?: number }>({}, { updatedAt: 0 }).from, 'cloud') // missing updatedAt counts as 0
 })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, delRow, getMeta, getRow, putRow } from './db.ts'
 import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, setCount, toNum, volume, type Workout } from './logic.ts'
 import { EmptyState, Header, Menu, RoundButton, StatBlock } from './ui.tsx'
+import { useSynced } from './sync.ts'
 import { Thumb } from './exercises.tsx'
 
 const PAGE = 50
@@ -36,6 +37,7 @@ function List() {
     }
   }
   useEffect(() => void load(0), [])
+  useSynced(() => void load(0))
 
   return (
     <>
