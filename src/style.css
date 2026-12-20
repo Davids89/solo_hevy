@@ -32,8 +32,9 @@ button.bad { background:none; border-color:transparent; color:var(--bad-text) }
 .banner.install { display:flex; align-items:center; gap:var(--s2) }
 .banner.install span { flex:1 }
 .banner .close { flex:none; width:44px; min-height:44px; padding:0; background:none; border:0; display:flex; align-items:center; justify-content:center }
-.list-row, .row, .prow { display:flex; align-items:center; gap:var(--s3); padding:var(--s3) 0; min-height:64px; border-bottom:1px solid var(--line); content-visibility:auto; contain-intrinsic-size:auto 64px }
-.list-row .grow, .row .grow, .prow .grow { flex:1; min-width:0 }
+.list-row { display:flex; align-items:center; gap:var(--s3); padding:var(--s3) 0; min-height:64px; border-bottom:1px solid var(--line); content-visibility:auto; contain-intrinsic-size:auto 64px }
+.list-row .grow { flex:1; min-width:0 }
+.list-row .dim { display:block }
 .dim { color:var(--dim); font-size:14px }
 .err { color:var(--bad-text) }
 .bar { display:flex; gap:8px; margin:8px 0 }
@@ -124,12 +125,13 @@ input:focus-visible, select:focus-visible { outline-offset:0 }
 .banner ~ main .wtop { margin-top:-12px }
 
 /* exercises */
-.search { display:flex; align-items:center; gap:8px; background:var(--surface); border-radius:12px; padding:0 12px; margin-bottom:8px; color:var(--dim) }
+.search { display:flex; align-items:center; gap:8px; background:var(--surface-2); border:1px solid var(--line-strong); border-radius:var(--r-md); padding:0 12px; margin-bottom:8px; color:var(--dim) }
+.search:focus-within { outline:2px solid var(--acc-text) }
 .search input { background:none; border:0; padding:0 }
+.search input:focus-visible { outline:none }
 select.full { width:100%; margin-bottom:8px }
 .sec, .sect { margin:var(--s5) 0 var(--s2); font-size:20px; font-weight:600 }
-.prow { font-size:17px; cursor:pointer }
-.prow .dim { display:block }
+.pick { font-size:17px; cursor:pointer }
 
 /* routines */
 .wide { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 }
@@ -212,7 +214,7 @@ main:focus { outline:none }
   nav a:not(.on):hover { background:var(--surface); color:var(--fg) }
   .tile:hover { background:var(--surface-2) }
   .wcard:hover { outline:1px solid var(--line-strong) }
-  .prow:hover { background:var(--surface) }
+  .pick:hover { background:var(--surface) }
   button:not(:disabled):hover { border-color:var(--line-strong) }
   button.pri:not(:disabled):hover, .pill:not(:disabled):hover { filter:brightness(.92) }
   button:disabled { cursor:not-allowed }

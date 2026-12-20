@@ -111,8 +111,8 @@ const blank = (name = ''): Exercise => ({ id: uid(), name, muscle: MUSCLES[0], b
 
 function PickRow({ e, onPick }: { e: Exercise; onPick: (e: Exercise) => void }) {
   return (
-    <div class="prow" role="button" tabIndex={0} onClick={() => onPick(e)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), onPick(e))}>
-      <Thumb id={e.id} name={e.name} size={56} />
+    <div class="list-row pick" role="button" tabIndex={0} onClick={() => onPick(e)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), onPick(e))}>
+      <Thumb id={e.id} name={e.name} />
       <span class="grow">{e.name}<span class="dim">{e.muscle}</span></span>
     </div>
   )
@@ -215,15 +215,15 @@ export function Exercises() {
         <input type="search" aria-label="Search exercise" placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       )}
       {shown.map((e) => (
-        <div class="row xrow" key={e.id}>
-          <Thumb id={e.id} name={e.name} size={56} />
+        <div class="list-row xrow" key={e.id}>
+          <Thumb id={e.id} name={e.name} />
           <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
           <Menu
             label={`Options for ${e.name}`}
             items={[
               { label: 'Photo', onClick: () => { target.current = e.id; file.current!.click() } },
               ...(photos.has(e.id) ? [{ label: 'Remove photo', onClick: () => void setPhoto(e.id) }] : []),
-              ...(e.builtin ? [] : [{ label: 'Edit', onClick: () => open(e) }, { label: 'Delete', onClick: () => void del(e) }]),
+              ...(e.builtin ? [] : [{ label: 'Edit', onClick: () => open(e) }, { label: 'Delete', onClick: () => void del(e), danger: true }]),
             ]}
           />
         </div>
