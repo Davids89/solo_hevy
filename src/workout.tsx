@@ -111,7 +111,7 @@ export function Workout() {
               </SwipeRow>
             )
           })}
-          <button class="wadd" onClick={() => setEx(i, (x) => {
+          <button class="wadd ghost" onClick={() => setEx(i, (x) => {
             const p = x.sets[x.sets.length - 1]
             return { ...x, sets: [...x.sets, { kg: p?.kg ?? '', reps: p?.reps ?? '', done: false }] }
           })}>+ Add Set</button>

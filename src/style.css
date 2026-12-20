@@ -95,6 +95,7 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 .tile small { font-size:13px; font-weight:400 }
 .warn { color:var(--warn) }
 
+/* workout */
 .wtop { position:sticky; top:0; z-index:4; background:var(--bg); margin:calc(-12px - env(safe-area-inset-top)) -16px 8px; padding:calc(env(safe-area-inset-top) + 8px) 16px 8px; border-bottom:1px solid var(--line) }
 .wtop .hdr { margin:0 0 8px }
 .wstats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
@@ -102,7 +103,7 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 .wacts { display:flex; gap:8px; margin:8px 0 }
 .wacts > * { flex:1 }
 .wacts.col { flex-direction:column }
-.wset { display:grid; grid-template-columns:44px minmax(0,1fr) 46px 46px 44px; gap:4px; align-items:center; padding:2px; border-radius:12px }
+.wset { display:grid; grid-template-columns:44px minmax(0,1fr) 56px 56px 44px; gap:4px; align-items:center; padding:2px; border-radius:12px }
 .wset.done { background:var(--done) }
 .wprev { font-size:13px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .swipe { position:relative; margin:4px 0 }
@@ -117,12 +118,13 @@ input:focus-visible, select:focus-visible { outline-offset:0 }
 .wset.done input { background:var(--surface-2) }
 .whead { font-size:13px; text-align:center }
 .wnum { padding:0; width:44px; height:44px; border:0; color:inherit; background:var(--surface-2); border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:600 }
-.wck { padding:0; display:flex; align-items:center; justify-content:center }
+.wck { padding:0; display:flex; align-items:center; justify-content:center; transition:background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out) }
 .wset.done .wck { background:var(--ok); border-color:var(--ok); color:var(--bg) }
 .wadd { width:100%; margin-top:6px }
 .wname { color:var(--acc-text); font-size:17px; font-weight:700; min-width:0; overflow-wrap:anywhere }
 .banner ~ main .wtop { margin-top:-12px }
 
+/* exercises */
 .search { display:flex; align-items:center; gap:8px; background:var(--surface); border-radius:12px; padding:0 12px; margin-bottom:8px; color:var(--dim) }
 .search input { background:none; border:0; padding:0 }
 select.full { width:100%; margin-bottom:8px }
@@ -130,12 +132,14 @@ select.full { width:100%; margin-bottom:8px }
 .prow { font-size:17px; cursor:pointer }
 .prow .dim { display:block }
 
+/* routines */
 .wide { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 }
 .sect.dim { font-size:15px; font-weight:500 }
 .rcard header { align-items:flex-start }
 .rcard header h2 { font-size:17px; font-weight:700; overflow-wrap:anywhere; padding-top:10px }
 .rcard .names { margin:4px 0 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 
+/* home */
 .notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
 .notice span { flex:1 1 100% }
 .notice a { color:var(--acc-text); min-height:44px; display:inline-flex; align-items:center }
@@ -146,6 +150,7 @@ select.full { width:100%; margin-bottom:8px }
 .wcard .ex span { min-width:0; overflow-wrap:anywhere }
 button.full { width:100% }
 
+/* minibar */
 /* Mini-bar for the open workout (T4) */
 main.withbar { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88px + 56px) }
 .minibar { position:fixed; z-index:39; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; align-items:center; background:var(--surface); box-shadow:var(--shadow-bar); border-radius:var(--r-full); min-height:48px }
