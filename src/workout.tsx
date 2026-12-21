@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { clearActive, dbp, finishActive, getActive, saveActive, uid } from './db.ts'
 import { buildActive, cleanNum, collectLast, finishWorkout, fmtKg, fmtLive, setCount, volume, type Active, type Routine, type Workout as W } from './logic.ts'
 import { Picker, Thumb } from './exercises.tsx'
-import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, StatBlock, SwipeRow } from './ui.tsx'
+import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, StatBlock, SwipeRow, selectAll } from './ui.tsx'
 
 /** Sets of the most recent finished workout per exercise id. */
 async function loadLast(ids: string[]) {
@@ -105,8 +105,8 @@ export function Workout() {
               <SwipeRow class={`wset ${s.done ? 'done' : ''}`} key={k} onDelete={() => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>
                 <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) })), danger: true }]} />
                 <span class="wprev dim">{p ? `${p.kg} kg x ${p.reps}` : '-'}</span>
-                <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
-                <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
+                <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" onFocus={selectAll} value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
+                <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" onFocus={selectAll} value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
                 <button class="wck" aria-label={`Set ${k + 1} done`} aria-pressed={s.done} onClick={() => setSet(i, k, { done: !s.done })}><Icon name="check" /></button>
               </SwipeRow>
             )

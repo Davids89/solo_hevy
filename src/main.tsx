@@ -113,7 +113,8 @@ function App() {
           Update available. <button onClick={update}>Update now</button> (reloads the page)
         </div>
       )}
-      <main id="main" tabIndex={-1} class={(busy && page !== 'workout' ? 'withbar ' : '') + (showTabs ? 'side' : '')}>
+      {/* keyed by route so each screen fades in (T36); screens keep drafts in IndexedDB or reload them on mount */}
+      <main key={page + (arg ?? '')} id="main" tabIndex={-1} class={(busy && page !== 'workout' ? 'withbar ' : '') + (showTabs ? 'side' : '')}>
         {page === 'workout' ? <Workout /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : page === 'profile' ? <Profile /> : <History id={arg} />}
       </main>
       <Lightbox />

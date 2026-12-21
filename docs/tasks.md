@@ -401,3 +401,155 @@ and token values can drift in later tasks.
 
 ### Notes
 Depends on T24-T32.
+
+# Polish v2.1 (T34-T36)
+
+Source: `docs/designs/polish-v2.1.md` (spec, decisions recorded there) and
+`docs/designs/polish-v2.1.html` (mockup). Fixes four complaints about the shipped redesign v2: blue
+box on text inputs, blurred layer at the top of the installed iPhone app, a bar that does not read as
+glass, and abrupt animations. Dark only, no new screens or features.
+
+## Mapping and order
+
+| Task | Spec sections | Files | Depends on |
+|---|---|---|---|
+| T34 | 1 (text inputs, select-on-focus) | `style.css`, `workout.tsx`, `routines.tsx`, `history.tsx`, `scripts/contrast.mjs` | T24-T33 |
+| T35 | 2 (top cap), 3 (glass bar and mini-bar) | `style.css`, `scripts/contrast.mjs` | T34 |
+| T36 | 4 (motion M1-M9) | `style.css`, `main.tsx`, `ui.tsx` | T35 |
+
+- One developer, **strictly in order** T34 -> T35 -> T36: all three edit `style.css`, and T36's M4
+  relies on the input `transition` added in T34.
+- These tasks **replace** older criteria where they conflict: T25 "2 px `--acc-text` outline on
+  inputs", T31 "outline focus" on search / `select`, T26 "`--glass` .92, blur 24px, active label
+  `--acc-text`, comment not to go below .92", T27 "sheet slides up in 220 ms with `--ease-out`", and
+  T33's glass .92 contrast pairs. The keyboard ring on buttons, links, tabs and the file input stays.
+- The "Shared acceptance criteria for T24-T33" apply to T34-T36 as well.
+- **Real iPhone needed** (installed PWA): marked **[iPhone]** below. If no device is available, the
+  tester marks those criteria "not verified" and the task can still merge.
+
+---
+
+## T34. Make text inputs underline-only with a white focus line, and select kg/reps on focus
+
+**Problem:** Tapping a field while doing a workout draws a bright blue box outside the grey border
+(double line, glued to the neighbour field). Typing "60" over "60" gives "6600".
+**Goal:** Spec section 1: every text input is an underline, the placeholder and a white caret; on
+focus the underline turns 2 px white. kg / reps select their value on focus.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given any text input (kg, reps, routine title, exercise name, search, sign-in email/code), when
+  at rest, then it shows no fill and no box: only a 1 px `--line-strong` underline, the placeholder
+  and the value.
+- [ ] Given a tap or Tab onto such an input, when focused, then no outline, box, halo or blue appears
+  anywhere; the underline turns 2 px white (`--fg`) in 150 ms, the caret is white and blinks, and
+  nothing shifts by 1 px. The same holds for the search field (underline of the wrapper) and the
+  `select`s.
+- [ ] Given the focus indicator, when measured, then white vs resting underline is at least 3:1
+  (4.15:1) and white vs the card / page / done-row background at least 3:1; the resting underline is
+  at least 3:1 on `--surface`, `--bg` and `--done`.
+- [ ] Given a kg/reps input (active workout, routine editor, history editor), when I focus it, then
+  its text is selected and typing replaces it.
+- [ ] Given the kg and reps underlines in a set row, then there is at least 8 px visible between them
+  (2 px margin each side plus the 4 px grid gap, columns unchanged) and each input is still at least
+  44 px high.
+- [ ] Given a button, link, tab or the file input in Settings, when reached by keyboard, then the 2 px
+  `--acc-text` ring with 2 px offset is still visible.
+- [ ] Given `scripts/contrast.mjs`, when `npm test` runs, then it includes the new focus pairs above
+  and passes.
+- [ ] **[iPhone]** Given the installed app, when I tap a kg/reps field, then there is no box or blue
+  ring; the only blue is the brief iOS text-selection highlight (accepted by the user), and the caret
+  is white.
+
+### Out of scope
+- Glass, top cap, motion (T35, T36). Changing input sizes (16 px font stays), placeholders or any
+  behaviour other than select-on-focus.
+
+### Notes
+Exceptions per spec: `select` shares the underline rule (native chevron stays); `input[type=file]`
+is not restyled. Font stays 16 px so iOS does not zoom. `::selection` only affects desktop.
+
+---
+
+## T35. Add a solid top cap on the installed iPhone app and make the tab bar and mini-bar real glass
+
+**Problem:** On the installed iPhone app the top of the screen looks blurred and content scrolls
+under the status icons. The bottom bar is 92% opaque, the same grey as cards, with a darker active
+pill: it reads as a flat grey block, not glass.
+**Goal:** Spec sections 2 and 3: a `--bg` cap the height of the safe area, and the new glass recipe
+(`--glass` .72, blur + dimming, edge highlight, `--pill-on`) with a white active label and blue icon.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] **[iPhone]** Given the installed PWA on iOS, when a screen is scrolled, then no content shows
+  between the screen top and the safe-area bottom edge and there is no blurred band at the top
+  (check before and after on the same device).
+- [ ] Given a browser tab and desktop, when any page is shown, then nothing is added at the top (cap
+  height is 0); sheets and the lightbox still cover the cap, and the update banner still shows above
+  it.
+- [ ] Given the tab bar and mini-bar at 375 and 1280 (<900 px layouts), when content with colour or a
+  white photo scrolls behind, then the bar shows a blurred, dimmed copy of it, a 1 px top highlight
+  and the new shadow; the active item is a lighter pill with white label and blue icon (approved by
+  the user).
+- [ ] Given every label on the bar and mini-bar over a pure white backdrop, when measured, then text
+  is at least 4.5:1 and the active icon at least 3:1; with `prefers-reduced-transparency` or no
+  `backdrop-filter` the bar is solid `--surface`.
+- [ ] Given the active tab, then it still has `aria-current="page"`; hover (`hover:hover`) still shows
+  `--surface`; position, size, radius and margins of the bar are unchanged.
+- [ ] Given >= 900 px, then the sidebar and its mini-bar stay solid (no glass).
+- [ ] Given `scripts/contrast.mjs`, when `npm test` runs, then it computes the new glass pairs
+  (dim label, blue timer, white, active white label on pill, active blue icon over white) instead of
+  the .92 ones, and passes.
+- [ ] **[iPhone]** Given the installed app, when a white exercise photo scrolls under the tab bar,
+  then the labels are readable and the bar looks like frosted glass, not a grey block.
+
+### Out of scope
+- `index.html` meta tags (untouched). Glass on headers, sheets or menus. Changing tabs or routes.
+
+### Notes
+Depends on T34. The top-layer cause (iOS 26 status-bar edge effect) is not reproducible in Chromium;
+the cap makes the top deterministic but only a device check confirms the fix. If the band persists on
+the device, report it back as a new task rather than tuning here.
+
+---
+
+## T36. Smooth the abrupt animations
+
+**Problem:** Mobile sheets cut to black before their content fades in, desktop scrims pop, screens
+swap instantly, done sets and new rows snap, colour changes on buttons snap, the lightbox flashes
+white, and a scrolled sheet jumps to its top while closing.
+**Goal:** Spec section 4, fixes M1-M9 with the new tokens `--ease-sheet`, `--t-enter`, `--t-sheet-m`,
+`--acc-hover`.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given a mobile sheet opens, when sampled frame by frame, then the page is never replaced by an
+  unanimated black frame: the whole sheet slides up in 300 ms with `--ease-sheet`; it closes with the
+  120 ms fade of the whole layer.
+- [ ] Given desktop dialogs, then the scrim fades in with the dialog rise.
+- [ ] Given a route change, a done toggle, Add Set / Add Exercise, and opening the lightbox, then each
+  fades (and at most 6 px rises) in 150-160 ms; no layout properties and no `transition: all` appear
+  in the CSS diff.
+- [ ] Given a button, link or `.pri` button with a mouse, when its colour, border or enabled state
+  changes, then it transitions in 150 ms; `.pri` hover uses `--acc-hover` (white 6.8:1), no `filter`.
+- [ ] Given a clickable row (`.wcard`, `.tile`, `.pick`), when pressed, then its background changes to
+  `--surface-2` (colour only).
+- [ ] Given a scrolled sheet, when it closes, then its content does not jump to the top during the
+  fade.
+- [ ] Given the active workout, when the screen changes or a set is added, then the sticky top bar
+  does not move or flicker, and the swipe-to-delete still works and settles as today.
+- [ ] Given `prefers-reduced-motion: reduce`, then no element moves (no slide, rise, scale, settle)
+  and entrances are at most a 100 ms fade.
+- [ ] At 375 and 1280, `/#/history`, `/#/routines`, `/#/workout` match
+  `docs/designs/polish-v2.1.html` (bar, focus, motion) and `redesign-v2.html` elsewhere.
+- [ ] **[iPhone]** Given the installed app, when I open and close a sheet and switch tabs, then there
+  is no black flash and nothing feels like a cut.
+
+### Out of scope
+- Removal animations for rows (stays instant, the swipe already reveals Delete). Any per-second
+  timer animation. Changing sheet structure, focus trap or exit timing from T21 / T27.
+
+### Notes
+Depends on T35. `main` keyed by page so it re-mounts on route change (`main.tsx`); ghost
+`scrollTop` copy in `ui.tsx`. Re-mounting `main` must not lose in-progress input (local state
+held by the screens; verify the workout draft survives a tab switch).

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solo Hevy polish v2.1 (mockup)</title>
+<style>
+/* Tokens as in src/style.css. NEW tokens are marked. Spec: docs/designs/polish-v2.1.md */
+:root {
+  color-scheme: dark;
+  --bg:#000; --surface:#1c1c1e; --surface-2:#2c2c2e; --line:#2a2a2c; --line-strong:#7c7c82;
+  --fg:#fff; --dim:#9a9aa0; --acc:#0a6cdc; --acc-text:#409cff; --ok:#30d158; --done:#1f3727;
+  --r-md:12px; --r-full:999px;
+  --glass:rgba(28,28,30,.92);                         /* today */
+  --glass-2:rgba(28,28,30,.72);                       /* NEW */
+  --glass-blur:blur(28px) saturate(180%) brightness(.4); /* NEW */
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.07), 0 10px 30px rgba(0,0,0,.45); /* NEW */
+  --pill-on:rgba(255,255,255,.10);                    /* NEW (replaces --hl black .3) */
+  --ease-out:cubic-bezier(.23,1,.32,1); --t-press:100ms; --t-fast:150ms; --t-sheet:220ms; --t-enter:160ms; /* t-enter NEW */
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+body { margin:0; background:#111; color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; padding:24px; display:flex; flex-wrap:wrap; gap:32px; align-items:flex-start; justify-content:center }
+h1,h2,p { margin:0 }
+.note { width:100%; max-width:1000px; color:#c7c7cc; font-size:14px } .note b { color:#fff }
+.sec-t { width:100%; max-width:1000px; font-size:18px; font-weight:600; margin-top:16px }
+.phone { position:relative; width:390px; height:640px; background:var(--bg); border-radius:36px; border:1px solid #333; overflow:hidden }
+.phone > .cap { position:absolute; z-index:60; top:8px; left:50%; transform:translateX(-50%); font-size:11px; letter-spacing:.04em; text-transform:uppercase; color:#c7c7cc; background:rgba(0,0,0,.7); padding:2px 8px; border-radius:99px }
+.scroll { position:absolute; inset:0; overflow-y:auto; padding:40px 16px 120px }
+button { font:inherit; color:inherit; border:1px solid transparent; border-radius:var(--r-md); min-height:44px; padding:0 16px; background:var(--surface-2); font-weight:500; cursor:pointer; touch-action:manipulation; transition:transform var(--t-press) var(--ease-out), background-color var(--t-fast) var(--ease-out) }
+button:active { transform:scale(.97) }
+button.pri { background:var(--acc); font-weight:600; font-size:17px }
+button.ghost { background:none; color:var(--acc-text) }
+:focus-visible { outline:2px solid var(--acc-text); outline-offset:2px }
+svg { display:block }
+.card { background:var(--surface); border-radius:var(--r-md); padding:16px; margin-bottom:12px }
+.card h2 { font-size:20px; font-weight:700 } .dim { color:var(--dim); font-size:14px }
+.ex { display:flex; align-items:center; gap:12px; margin-top:12px }
+.thumb { width:48px; height:48px; border-radius:50%; background:#fff; object-fit:contain; flex:none }
+
+/* ---------- 1. Glass bar ---------- */
+.tabs, .mini { position:absolute; z-index:40; left:16px; right:16px; display:flex; border-radius:var(--r-full) }
+.tabs { bottom:16px; padding:4px }
+.mini { bottom:88px; align-items:center; min-height:48px; padding:0 16px; gap:8px; font-size:15px }
+.mini i { width:10px; height:10px; border-radius:50%; background:var(--ok) }
+.mini .t { color:var(--acc-text) } .mini .d { color:var(--dim); font-size:13px; flex:1 }
+.tabs a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:52px; justify-content:center; border-radius:var(--r-full); font-size:12px; font-weight:600; color:var(--dim); text-decoration:none }
+.tabs a svg { width:24px; height:24px }
+/* today */
+.today .tabs, .today .mini { background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%); box-shadow:0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08) }
+.today .tabs a.on { color:var(--acc-text); background:rgba(0,0,0,.3) }
+/* proposed: tint .72 + brightness(.4) keeps the worst-case (white thumbnail behind) at the same 4.6:1 as .92 today */
+.new .tabs, .new .mini { background:var(--glass-2); -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); box-shadow:var(--glass-edge) }
+.new .tabs a.on { color:var(--fg); background:var(--pill-on) }
+.new .tabs a.on svg { color:var(--acc-text) }
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) { .new .tabs, .new .mini { background:var(--surface) } }
+@media (prefers-reduced-transparency: reduce) { .new .tabs, .new .mini { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none } }
+.fx { height:150px; border-radius:var(--r-md); margin-bottom:12px; background:linear-gradient(135deg,#e5484d,#f5a524 45%,#30a46c) }
+.white { height:100px; border-radius:var(--r-md); margin-bottom:12px; background:#fff }
+
+/* ---------- 2. Focus ---------- */
+.wset { display:grid; grid-template-columns:44px minmax(0,1fr) 56px 56px 44px; gap:4px; align-items:center; padding:2px; border-radius:12px; transition:background-color var(--t-fast) var(--ease-out) }
+.wset.done { background:var(--done) }
+.wset .n { height:44px; border-radius:8px; background:var(--surface-2); display:flex; align-items:center; justify-content:center; font-weight:600 }
+.wset .p { text-align:center; font-size:13px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.wset button.ck { padding:0; display:flex; align-items:center; justify-content:center; background:var(--surface); border-color:var(--line) }
+.wset.done button.ck { background:var(--ok); border-color:var(--ok); color:#000 }
+.wset.done input { background:var(--surface-2) }
+/* Inputs today: boxed field + 2 px outer blue outline. Proposed: underline only, white on focus. */
+input, select { font:inherit; color:inherit; min-width:0; width:100%; text-align:center }
+.box input, input.box { background:var(--surface-2); border:1px solid var(--line-strong); border-radius:var(--r-md); min-height:44px; padding:10px 2px }
+input.box.force { outline:2px solid var(--acc-text); outline-offset:0 }
+.ul input, input.ul, select.ul, .ul select { background:transparent; border:0; border-bottom:1px solid var(--line-strong); border-radius:0; min-height:44px; padding:10px 2px; caret-color:var(--fg); transition:border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out) }
+.ul input:focus-visible, input.ul:focus-visible, input.ul.force, select.ul:focus-visible { outline:none; border-bottom-color:var(--fg); box-shadow:0 1px 0 var(--fg) }
+.ul input::placeholder, input.ul::placeholder { color:var(--dim); opacity:1 }
+.ul .wset input { margin-inline:2px }
+.ul .wset.done input { background:transparent }
+.fcap { font-size:12px; color:var(--dim); margin:12px 0 4px } .fcap b { color:var(--fg) }
+.rtitle { font-size:24px; font-weight:600; text-align:left; padding:12px 0; min-height:48px; margin-bottom:8px }
+.search { display:flex; align-items:center; gap:8px; color:var(--dim); background:none; border-bottom:1px solid var(--line-strong); padding:0 2px; transition:border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out) }
+.search input { border:0; background:none; padding:10px 0; text-align:left; box-shadow:none; color:var(--fg); caret-color:var(--fg) }
+.search:focus-within, .search.force { border-bottom-color:var(--fg); box-shadow:0 1px 0 var(--fg) }
+.search input:focus-visible { outline:none; box-shadow:none; border:0 }
+
+/* ---------- 3. Motion (live) ---------- */
+.demo .row { display:flex; gap:8px; margin:8px 0 }
+.demo .row button { flex:1 }
+.enter { animation:fade-up var(--t-enter) var(--ease-out) }
+@keyframes fade-up { from { opacity:0; transform:translateY(6px) } }
+.page-in { animation:fade var(--t-enter) var(--ease-out) }
+@keyframes fade { from { opacity:0 } }
+@media (prefers-reduced-motion: reduce) { .enter { animation:fade 100ms linear } button:active { transform:none } .page-in { animation:fade 100ms linear } }
+.sheet { position:absolute; inset:0; z-index:55; background:var(--bg); padding:40px 16px; display:none }
+.sheet.open { display:block; animation:up var(--t-sheet) var(--ease-out) }
+@keyframes up { from { transform:translateY(32px); opacity:0 } }
+@media (prefers-reduced-motion: reduce) { .sheet.open { animation:fade 100ms linear } }
+</style>
+
+<p class="note"><b>Solo Hevy polish v2.1.</b> Baseline = redesign-v2.html. Only what changes is shown: glass bar (section 1), text inputs and focus (2) and live motion (3). Spec, causes and acceptance criteria: <code>docs/designs/polish-v2.1.md</code>. Photos are the real <code>public/exercises</code> thumbnails (white backgrounds = the contrast worst case).</p>
+
+<h2 class="sec-t">1. Bottom bar glass: today vs proposed (content scrolled behind the bar)</h2>
+<script>
+const imgs=['bench-press','squat','deadlift','barbell-row','lateral-raise','hip-thrust'];
+const home=(c)=>`<div class="phone ${c}"><span class="cap">${c==='today'?'Today (.92 tint)':'Proposed'}</span><div class="scroll">
+ <div class="card"><h2>Push Day</h2><p class="dim">3 days ago</p>${imgs.slice(0,3).map(i=>`<div class="ex"><img class="thumb" src="../../public/exercises/${i}.webp" alt=""><span>3 sets ${i}</span></div>`).join('')}</div>
+ <div class="white"></div><div class="fx"></div>
+ <div class="card"><h2>Leg Day</h2>${imgs.slice(3).map(i=>`<div class="ex"><img class="thumb" src="../../public/exercises/${i}.webp" alt=""><span>3 sets ${i}</span></div>`).join('')}</div></div>
+ <div class="mini"><i></i><b>Workout</b><span class="t">12:04</span><span class="d">3 exercises</span></div>
+ <nav class="tabs" aria-label="Main">
+  <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Home</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>Workout</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</a></nav></div>`;
+document.write(home('today')+home('new'))
+addEventListener('load',()=>document.querySelectorAll('.phone .scroll').forEach(s=>{const w=s.querySelector('.white');s.scrollTop=w.offsetTop+w.offsetHeight-(s.clientHeight-88)}))
+</script>
+
+<h2 class="sec-t">2. Text inputs: underline only, white line on focus</h2>
+<div class="phone" style="height:auto;padding:16px 16px 24px;border-radius:24px">
+ <p class="fcap"><b>Today</b>: boxed field, 2 px outer blue outline on focus (double line, blue)</p>
+ <div class="card box" style="margin:0"><div class="wset"><span class="n">1</span><span class="p">60 kg x 8</span><input value="60" aria-label="kg" class="box force"><input value="8" aria-label="reps"><button class="ck" aria-label="done">&#10003;</button></div></div>
+ <p class="fcap"><b>Proposed, focused</b>: underline turns 2 px white, caret blinks, no box</p>
+ <div class="card ul" style="margin:0"><div class="wset"><span class="n">1</span><span class="p">60 kg x 8</span><input value="60" aria-label="kg" class="ul force" id="fx"><input value="8" aria-label="reps"><button class="ck" aria-label="done">&#10003;</button></div></div>
+ <p class="fcap"><b>Placeholder and done row</b> (resting underline 3.1:1 on the done tint)</p>
+ <div class="card ul" style="margin:0"><div class="wset"><span class="n">2</span><span class="p">-</span><input placeholder="kg" aria-label="kg"><input placeholder="reps" aria-label="reps"><button class="ck" aria-label="done">&#10003;</button></div>
+  <div class="wset done"><span class="n">3</span><span class="p">60 kg x 8</span><input value="62.5" aria-label="kg"><input value="8" aria-label="reps"><button class="ck" aria-label="done">&#10003;</button></div></div>
+ <p class="fcap"><b>Try it</b>: tap or Tab into a field (text is selected on focus)</p>
+ <div class="card ul" style="margin:0"><div class="wset"><span class="n">4</span><span class="p">60 kg x 8</span><input value="60" aria-label="kg" onfocus="this.select()"><input value="8" aria-label="reps" onfocus="this.select()"><button class="ck" aria-label="done">&#10003;</button></div></div>
+ <p class="fcap"><b>Routine title</b> (focused), <b>search</b> (focused), <b>select</b></p>
+ <div class="ul"><input class="rtitle ul force" value="Push Day" aria-label="Routine name">
+  <div class="search force"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5"/></svg><input type="search" placeholder="Search exercise" aria-label="Search"></div>
+  <select class="ul" style="text-align:left;margin-top:8px" aria-label="Muscle"><option>All muscles</option><option>Chest</option></select></div>
+ <p class="fcap">Not changed: the file input in Settings (native) and all buttons, links and tabs keep the 2 px blue keyboard ring.</p>
+</div>
+
+<h2 class="sec-t">3. Motion (live: tap)</h2>
+<div class="phone demo" style="height:auto;padding:16px 16px 24px;border-radius:24px">
+ <p class="fcap"><b>Done toggle</b>: row tint and check fade in 150 ms (today: row tint snaps)</p>
+ <div class="card" style="margin:0"><div class="wset" id="drow"><span class="n">1</span><span class="p">60 kg x 8</span><input value="60" aria-label="kg"><input value="8" aria-label="reps"><button class="ck" aria-label="done" onclick="drow.classList.toggle('done')">&#10003;</button></div></div>
+ <p class="fcap"><b>Add Set</b>: new row fades in and rises 6 px, 160 ms (today: appears instantly)</p>
+ <div class="card" style="margin:0" id="sets"><div class="wset"><span class="n">1</span><span class="p">-</span><input value="30" aria-label="kg"><input value="10" aria-label="reps"><button class="ck" aria-label="done">&#10003;</button></div>
+  <button class="ghost" style="width:100%" onclick="addSet()">+ Add Set</button></div>
+ <p class="fcap"><b>Screen change</b>: new route fades in, 160 ms, opacity only</p>
+ <div class="card" id="page" style="margin:0"><button class="pri" style="width:100%" onclick="swap(this)">Go to next screen</button><p class="dim" style="margin-top:8px" id="pgt">Screen A</p></div>
+ <p class="fcap"><b>Sheet</b>: 32 px slide + fade, 220 ms, exit 120 ms ease-in</p>
+ <button class="pri" style="width:100%" onclick="sh.classList.add('open')">Open sheet</button>
+ <div class="sheet" id="sh"><button class="ghost" onclick="sh.classList.remove('open')">Close</button><h2 style="margin-top:16px">Add Exercise</h2></div>
+</div>
+<script>
+function addSet(){const c=document.getElementById('sets'),n=c.querySelectorAll('.wset').length+1,d=document.createElement('div');d.className='wset enter';d.innerHTML=`<span class="n">${n}</span><span class="p">-</span><input value="30" aria-label="kg"><input value="10" aria-label="reps"><button class="ck" aria-label="done">&#10003;</button>`;c.insertBefore(d,c.lastElementChild)}
+let k=0;function swap(){const p=document.getElementById('page');p.classList.remove('page-in');void p.offsetWidth;p.classList.add('page-in');document.getElementById('pgt').textContent='Screen '+'AB'[++k%2]}
+</script>
+</html>
