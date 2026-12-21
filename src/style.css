@@ -3,31 +3,41 @@
   --bg:#000; --surface:#1c1c1e; --surface-2:#2c2c2e; --line:#2a2a2c; --line-strong:#7c7c82;
   --fg:#fff; --dim:#9a9aa0; --acc:#0a6cdc; --acc-text:#409cff; --bad:#ff453a; --bad-text:#ff6961;
   --ok:#30d158; --warn:#ff9f0a; --warn-bg:#3a2f0b; --warn-fg:#fff3c4; --done:#1f3727;
-  /* Glass: do not lower the alpha below .92 without re-running the contrast table (npm test) */
-  --glass:rgba(28,28,30,.92); --avatar:#6e6e73; --thumb-bg:#fff; --scrim:rgba(0,0,0,.6); --hl:rgba(0,0,0,.3);
+  /* Glass (T35): contrast comes from dimming the backdrop (brightness) and the .72 tint. Do not lower the alpha or raise the brightness without re-running npm test */
+  --glass:rgba(28,28,30,.72); --glass-blur:blur(28px) saturate(180%) brightness(.4); --pill-on:rgba(255,255,255,.10);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.07), 0 10px 30px rgba(0,0,0,.45);
+  --avatar:#6e6e73; --selection:rgba(255,255,255,.3); --thumb-bg:#fff; --scrim:rgba(0,0,0,.6);
   --shadow-bar:0 8px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); --shadow-pop:0 16px 48px rgba(0,0,0,.6);
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
   --r-sm:8px; --r-md:12px; --r-lg:16px; --r-full:999px;
   --ease-out:cubic-bezier(.23,1,.32,1); --t-press:100ms; --t-fast:150ms; --t-sheet:220ms; --t-exit:120ms;
+  --ease-sheet:cubic-bezier(.32,.72,0,1); --t-enter:160ms; --t-sheet-m:300ms; --acc-hover:#0958b8;
 }
 * { box-sizing: border-box }
 body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust:100% }
 main { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(max(16px, env(safe-area-inset-bottom)) + 88px) }
 nav { position:fixed; z-index:40; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; background:var(--surface); box-shadow:var(--shadow-bar); border-radius:var(--r-full); padding:4px }
-nav a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:52px; justify-content:center; border-radius:999px; font-size:12px; font-weight:600; color:var(--dim); text-decoration:none; transition:color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out) }
-nav a.on { color:var(--acc-text); background:var(--hl) }
+nav a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:52px; justify-content:center; border-radius:999px; font-size:12px; font-weight:600; color:var(--dim); text-decoration:none; transition:color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out), border-color var(--t-fast) var(--ease-out) }
+nav a.on { color:var(--fg); background:var(--pill-on) }
+nav a.on svg { color:var(--acc-text) }
 h1 { font-size:28px; font-weight:700; letter-spacing:-.02em; margin:4px 0 12px }
 h2 { font-size:17px; font-weight:600; margin:0 }
 input::placeholder { color:var(--dim); opacity:1 }
 button, select, input { font:inherit; color:inherit; background:var(--surface-2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-height:44px }
 input, select { border-color:var(--line-strong) }
 input { width:100%; min-width:0 }
+/* Text inputs and selects (T34): underline only; on focus it turns 2 px white (box-shadow adds the 2nd px, no shift). The file input keeps the box and the ring. */
+input:not([type=file]), select { background:transparent; border:0; border-bottom:1px solid var(--line-strong); border-radius:0; padding:10px 2px; min-height:44px; caret-color:var(--fg); transition:border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out) }
+input:not([type=file]):focus-visible, select:focus-visible { outline:none; border-bottom-color:var(--fg); box-shadow:0 1px 0 var(--fg) }
+::selection { background:var(--selection) }
 button { background:var(--surface); font-size:17px; font-weight:500 }
-button, a { -webkit-tap-highlight-color:transparent; touch-action:manipulation }
+button, a { -webkit-tap-highlight-color:transparent; touch-action:manipulation; transition:background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out) }
 button.pri { color:var(--fg); background:var(--acc); border-color:var(--acc); font-weight:600; min-height:48px }
 button.ghost { background:none; border-color:transparent; color:var(--acc-text) }
 button.bad { background:none; border-color:transparent; color:var(--bad-text) }
-.banner { display:block; background:var(--warn-bg); color:var(--warn-fg); padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; font-size:14px; text-decoration:none }
+/* Top cap (T35): solid --bg as tall as the safe area, so nothing scrolls under the iOS status bar in the installed app. 0 px in a tab or on desktop. */
+body::before { content:""; position:fixed; z-index:45; top:0; left:0; right:0; height:env(safe-area-inset-top); background:var(--bg); pointer-events:none }
+.banner { position:relative; z-index:46; display:block; background:var(--warn-bg); color:var(--warn-fg); padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; font-size:14px; text-decoration:none }
 .banner button { min-height:44px; padding:4px 10px }
 .banner.install { display:flex; align-items:center; gap:var(--s2) }
 .banner.install span { flex:1 }
@@ -68,22 +78,29 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 .sheet-in:focus { outline:none }
 .sheet { position:fixed; inset:0; z-index:50; overflow-y:auto; overscroll-behavior:contain; background:var(--bg); padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px) }
 @media (prefers-reduced-motion: no-preference) {
-  .sheet-in { animation: up var(--t-sheet) var(--ease-out) }
+  /* T36: mobile sheets slide up whole (no black frame); desktop overrides with scrim fade + dialog rise */
+  .sheet { animation: slide-up var(--t-sheet-m) var(--ease-sheet) }
   .menu ul { animation: pop var(--t-fast) var(--ease-out) }
   .menu ul.closing { animation: pop-out var(--t-exit) ease-in forwards }
   .sheet.leaving .sheet-in { animation: out var(--t-exit) ease-in forwards }
-  button, a { transition:transform var(--t-press) var(--ease-out) }
+  button, a { transition:background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out) }
   button:not(:disabled):active, a:active { transform:scale(.97) }
+  main { animation: fade var(--t-enter) var(--ease-out) }
+  .swipe, .wtop ~ .card { animation: enter var(--t-enter) var(--ease-out) }
+  .zoom { animation: fade var(--t-fast) var(--ease-out) }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sheet-in, .menu ul { animation: fade 100ms linear }
+  .sheet, .menu ul, main, .swipe, .wtop ~ .card, .zoom { animation: fade 100ms linear }
   .menu ul.closing { animation: fade-out 100ms linear forwards }
   .sheet.leaving .sheet-in { animation:none }
 }
 /* Exit: Sheet leaves a dead clone (.leaving) that plays this and is removed after --t-exit */
 .sheet.leaving { pointer-events:none; animation: fade-out var(--t-exit) ease-in forwards }
+/* the clone has no remembered row sizes: render its rows for real, or the 64px estimates shift its scroll while fading */
+.sheet.leaving .list-row { content-visibility:visible }
 @media (prefers-reduced-motion: reduce) { .sheet.leaving { animation-duration:100ms } }
-@keyframes up { from { transform:translateY(24px); opacity:0 } }
+@keyframes slide-up { from { transform:translateY(100%) } }
+@keyframes enter { from { opacity:0; transform:translateY(6px) } }
 @keyframes fade { from { opacity:0 } }
 @keyframes fade-out { to { opacity:0 } }
 @keyframes pop { from { transform:translateY(var(--dy)); opacity:0 } }
@@ -112,14 +129,13 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 .swipe { position:relative; margin:4px 0 }
 .swipe:has(.menu ul) { z-index:2 }
 .swipe-in { position:relative; background:var(--surface); touch-action:pan-y; border-radius:12px }
-.swipe-in.settle { transition:transform .15s var(--ease-out) }
+.swipe-in.settle { transition:transform .15s var(--ease-out), background-color var(--t-fast) var(--ease-out) }
 .swipe-del { position:absolute; right:0; top:0; bottom:0; width:88px; background:var(--bad); border-color:var(--bad); color:var(--bg); font-weight:600 }
 .swipe-del[aria-hidden=true] { visibility:hidden }
-@media (prefers-reduced-motion: reduce) { .swipe-in.settle { transition:none } }
-.wset input { text-align:center; min-width:0; padding-inline:2px }
-input:focus-visible, select:focus-visible { outline-offset:0 }
-.wset.done input { background:var(--surface-2) }
+@media (prefers-reduced-motion: reduce) { .swipe-in.settle { transition:background-color var(--t-fast) var(--ease-out) } }
+.wset input { text-align:center; min-width:0; padding-inline:2px; margin-inline:2px; width:calc(100% - 4px) }
 .whead { font-size:13px; text-align:center }
+.whead span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .wnum { padding:0; width:44px; height:44px; border:0; color:inherit; background:var(--surface-2); border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:600 }
 .wck { padding:0; display:flex; align-items:center; justify-content:center; transition:background-color var(--t-fast) var(--ease-out), border-color var(--t-fast) var(--ease-out), color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out) }
 .wset.done .wck { background:var(--ok); border-color:var(--ok); color:var(--bg) }
@@ -128,10 +144,10 @@ input:focus-visible, select:focus-visible { outline-offset:0 }
 .banner ~ main .wtop { margin-top:-12px }
 
 /* exercises */
-.search { display:flex; align-items:center; gap:8px; background:var(--surface-2); border:1px solid var(--line-strong); border-radius:var(--r-md); padding:0 12px; margin-bottom:8px; color:var(--dim) }
-.search:focus-within { outline:2px solid var(--acc-text) }
-.search input { background:none; border:0; padding:0 }
-.search input:focus-visible { outline:none }
+.search { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line-strong); padding:0 2px; margin-bottom:8px; color:var(--dim); transition:border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out) }
+.search:focus-within { border-bottom-color:var(--fg); box-shadow:0 1px 0 var(--fg) }
+.search input { border:0; padding:0 }
+.search input:focus-visible { box-shadow:none }
 select.full { width:100%; margin-bottom:8px }
 .sec, .sect { margin:var(--s5) 0 var(--s2); font-size:20px; font-weight:600 }
 .pick { font-size:17px; cursor:pointer }
@@ -167,18 +183,18 @@ main.withbar { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88p
 .xrow { content-visibility:visible }
 
 .pill.ghost { background:none; border-color:transparent; color:var(--acc-text) }
-.rtitle { font-size:24px; font-weight:600; background:none; border:0; border-bottom:1px solid var(--line-strong); border-radius:0; padding:12px 0; margin-bottom:8px; min-height:48px }
+input.rtitle { font-size:24px; font-weight:600; padding:12px 0; margin-bottom:8px; min-height:48px }
 .rset { grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) }
 .menu:has(.wnum) ul { left:0; right:auto }
 .hdr.bar3 { gap:4px }
 .hdr.bar3 .pill { padding:6px 8px }
 
-/* Glass tab bar and mini-bar (T26). Solid --surface above is the fallback. */
+/* Glass tab bar and mini-bar (T26, T35). Solid --surface with --shadow-bar above is the fallback. */
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  nav, .minibar { background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%) }
+  nav, .minibar { background:var(--glass); -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); box-shadow:var(--glass-edge) }
 }
 @media (prefers-reduced-transparency: reduce) {
-  nav, .minibar { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none }
+  nav, .minibar { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:var(--shadow-bar) }
 }
 
 /* Desktop (T20): sidebar + centred column. Below 900px nothing changes. */
@@ -199,7 +215,7 @@ main:focus { outline:none }
   nav a { flex:none; flex-direction:row; justify-content:flex-start; gap:12px; min-height:44px; padding:0 12px; border-radius:12px; font-size:17px }
   nav a:active { background:var(--surface-2) }
   nav a.on { background:var(--surface-2) }
-  .minibar, .minibar.lifted { left:16px; right:auto; width:200px; bottom:16px; z-index:41; border-radius:12px; background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none }
+  .minibar, .minibar.lifted { left:16px; right:auto; width:200px; bottom:16px; z-index:41; border-radius:12px; background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:var(--shadow-bar) }
   .minibar a { flex-wrap:wrap; padding:6px 0 6px 12px; gap:0 8px }
   .minibar .mdim { flex:1 1 100%; padding-left:18px }
   .wtop, .banner ~ main .wtop { margin:-32px 0 8px; padding-inline:0 }
@@ -211,6 +227,7 @@ main:focus { outline:none }
   .sheet-in > .hdr:first-child { position:sticky; top:0; z-index:3; background:var(--bg); margin:0 0 12px; padding:16px 0 8px }
 }
 @media (min-width:900px) and (prefers-reduced-motion: no-preference) {
+  .sheet { animation: fade var(--t-sheet) var(--ease-out) }
   .sheet-in { animation: rise 180ms var(--ease-out) }
 }
 @keyframes rise { from { transform:translateY(8px); opacity:0 } }
@@ -220,9 +237,12 @@ main:focus { outline:none }
   .wcard:hover { outline:1px solid var(--line-strong) }
   .pick:hover { background:var(--surface) }
   button:not(:disabled):hover { border-color:var(--line-strong) }
-  button.pri:not(:disabled):hover, .pill:not(:disabled):hover { filter:brightness(.92) }
+  button.pri:not(:disabled):hover, .pill:not(:disabled, .ghost):hover { background-color:var(--acc-hover); border-color:var(--acc-hover) }
   button:disabled { cursor:not-allowed }
 }
+/* Press feedback on clickable rows (T36), after the hover rules so it wins */
+.wcard, .pick { transition:background-color var(--t-fast) var(--ease-out) }
+.wcard:active, .tile:active, .pick:active { background:var(--surface-2) }
 @media (min-width:1280px) { .rgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 12px } }
 
 /* Sign in (T15): mobile = full-screen page; desktop = centred 400px card. */

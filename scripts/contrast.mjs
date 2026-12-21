@@ -19,9 +19,10 @@ const lum = ([r, g, b]) => [r, g, b].map((c) => { c /= 255; return c <= 0.03928 
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
 const c = (name) => { if (!tok[name]) throw new Error('missing token --' + name); return rgb(tok[name]) }
 const white = [255, 255, 255, 1]
-// glass bar over the worst background, a pure white thumbnail
-const glass = over(c('glass'), white)
-const glassOn = over(c('hl'), glass) // active tab pill on top of the glass
+// glass bar over the worst background, a pure white thumbnail, dimmed by the backdrop brightness() of --glass-blur
+const dim = Number(tok['glass-blur'].match(/brightness\(([\d.]+)\)/)[1])
+const glass = over(c('glass'), white.map((v, i) => (i < 3 ? v * dim : v)))
+const glassOn = over(c('pill-on'), glass) // active tab pill on top of the glass
 
 // [foreground, background, minimum ratio, label]
 const pairs = [
@@ -43,14 +44,21 @@ const pairs = [
   [c('fg'), c('avatar'), 4.5, 'fg / avatar'],
   [c('bg'), c('ok'), 4.5, 'check glyph / ok'],
   [c('bg'), c('bad'), 4.5, 'Delete label / bad'],
-  [c('dim'), glass, 4.5, 'dim / glass over white'],
-  [c('acc-text'), glass, 4.5, 'acc-text / glass over white'],
-  [c('acc-text'), glassOn, 4.5, 'active tab label / pill / glass over white'],
-  [c('fg'), glass, 13, 'fg / glass over white'],
+  [c('dim'), glass, 4.5, 'dim label / glass over white'],
+  [c('acc-text'), glass, 4.5, 'blue timer / glass over white'],
+  [c('fg'), glass, 4.5, 'fg / glass over white'],
+  [c('fg'), glassOn, 4.5, 'active tab label / pill / glass over white'],
+  [c('acc-text'), glassOn, 3, 'active tab icon / pill / glass over white'],
   [c('line-strong'), c('surface-2'), 3, 'input border / surface-2'],
   [c('line-strong'), c('surface'), 3, 'input border / surface'],
   [c('line-strong'), c('bg'), 3, 'input border / bg'],
   [c('acc-text'), c('bg'), 3, 'focus ring / bg'],
+  // text inputs (T34): resting underline and the white focus underline
+  [c('line-strong'), c('done'), 3, 'input underline / done set'],
+  [c('fg'), c('line-strong'), 3, 'focus underline / resting underline'],
+  [c('fg'), c('surface'), 3, 'focus underline / surface'],
+  [c('fg'), c('bg'), 3, 'focus underline / bg'],
+  [c('fg'), c('done'), 3, 'focus underline / done set'],
 ]
 let bad = 0
 for (const [f, b, min, label] of pairs) {

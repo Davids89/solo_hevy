@@ -38,6 +38,9 @@ export function Header({ title, left, right }: { title: string; left?: Component
   )
 }
 
+/** onFocus for kg / reps: select the value so typing replaces it ("60" over "60" stays "60"). */
+export const selectAll = (e: { currentTarget: HTMLInputElement }) => e.currentTarget.select()
+
 type BtnProps = { onClick?: () => void; disabled?: boolean }
 
 export function RoundButton({ label, icon, ...p }: BtnProps & { label: string; icon: IconName }) {
@@ -129,6 +132,11 @@ export function Sheet({ children, label, onClose }: { children: ComponentChildre
   const downOnBackdrop = useRef(false)
   useEffect(() => {
     const el = root.current!
+    const live = el.parentElement!
+    // scroll of backdrop (mobile) and dialog (desktop), read live: the node is already detached in the cleanup
+    const pos = [0, 0]
+    const keep = () => { pos[0] = live.scrollTop; pos[1] = el.scrollTop }
+    live.addEventListener('scroll', keep, true)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     // title = first heading, so the dialog is named by what the user sees
@@ -153,13 +161,15 @@ export function Sheet({ children, label, onClose }: { children: ComponentChildre
     addEventListener('keydown', key)
     return () => {
       // exit animation: the real sheet is removed with its screen, so leave a dead, inert copy that fades out
-      const live = el.parentElement!
       const ghost = live.cloneNode(true) as HTMLElement
       ghost.classList.add('leaving')
       ghost.setAttribute('inert', '')
       ghost.setAttribute('aria-hidden', 'true')
       ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'))
       document.body.append(ghost)
+      // keep the scroll position, or a scrolled sheet jumps to its top while fading
+      ghost.scrollTop = pos[0]
+      ghost.firstElementChild!.scrollTop = pos[1]
       setTimeout(() => ghost.remove(), EXIT_MS)
       document.body.style.overflow = prev
       removeEventListener('keydown', key)
@@ -167,9 +177,9 @@ export function Sheet({ children, label, onClose }: { children: ComponentChildre
       const o = opener.current
       if (o?.isConnected) o.focus({ preventScroll: true })
       else if (o) setTimeout(() => {
-        // opener was remounted by a route change: a same-named control, else main
+        // opener was remounted by a route change: a same-named control, else main. Not a field: "Set 1 reps" also exists on other screens, and a stray focus defeats select-on-focus
         if (document.activeElement && document.activeElement !== document.body) return
-        const same = [...document.querySelectorAll<HTMLElement>(o.tagName)].find((x) => x.getAttribute('aria-label') === o.getAttribute('aria-label') && x.textContent === o.textContent)
+        const same = o.matches('input, select') ? null : [...document.querySelectorAll<HTMLElement>(o.tagName)].find((x) => x.getAttribute('aria-label') === o.getAttribute('aria-label') && x.textContent === o.textContent)
         ;(same ?? document.getElementById('main'))?.focus({ preventScroll: true })
       }, 50)
     }

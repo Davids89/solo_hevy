@@ -3,7 +3,7 @@ import { delRow, getLive, getRow, putRow, uid } from './db.ts'
 import { cleanNum, toNum, type Routine } from './logic.ts'
 import { Picker, Thumb, useExercises } from './exercises.tsx'
 import { startWorkout } from './workout.tsx'
-import { EmptyState, Header, Icon, Menu, Sheet, SwipeRow } from './ui.tsx'
+import { EmptyState, Header, Icon, Menu, Sheet, SwipeRow, selectAll } from './ui.tsx'
 import { useSynced } from './sync.ts'
 
 export function Routines({ id }: { id?: string }) {
@@ -142,8 +142,8 @@ function Editor({ id }: { id: string }) {
             {it.sets.map((s, k) => (
               <SwipeRow class="wset rset" key={k} onDelete={() => delSet(i, k)}>
                 <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => delSet(i, k), danger: true }]} />
-                <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" value={s.kg} onInput={(e) => setSet(i, k, { kg: cleanNum(e.currentTarget.value, true) })} />
-                <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" value={s.reps} onInput={(e) => setSet(i, k, { reps: cleanNum(e.currentTarget.value, false) })} />
+                <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" onFocus={selectAll} value={s.kg} onInput={(e) => setSet(i, k, { kg: cleanNum(e.currentTarget.value, true) })} />
+                <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" onFocus={selectAll} value={s.reps} onInput={(e) => setSet(i, k, { reps: cleanNum(e.currentTarget.value, false) })} />
               </SwipeRow>
             ))}
             <button class="wadd ghost" onClick={() => setItem(i, (x) => ({ ...x, sets: [...x.sets, { reps: '', kg: '' }] }))}>+ Add Set</button>

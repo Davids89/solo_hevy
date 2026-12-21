@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, delRow, getMeta, getRow, putRow } from './db.ts'
 import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, setCount, toNum, volume, type Workout } from './logic.ts'
-import { EmptyState, Header, Menu, RoundButton, StatBlock } from './ui.tsx'
+import { EmptyState, Header, Menu, RoundButton, StatBlock, selectAll } from './ui.tsx'
 import { useSynced } from './sync.ts'
 import { Thumb } from './exercises.tsx'
 
@@ -118,8 +118,8 @@ function Detail({ id }: { id: string }) {
           {e.sets.map((_, k) => (
             <div class="wset rset" key={k}>
               <span class="dim wn">{k + 1}</span>
-              <input aria-label={`Set ${k + 1} kg`} inputMode="decimal" value={edit[i]?.[k]?.kg} onInput={(ev) => upd(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
-              <input aria-label={`Set ${k + 1} reps`} inputMode="numeric" value={edit[i]?.[k]?.reps} onInput={(ev) => upd(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
+              <input aria-label={`Set ${k + 1} kg`} inputMode="decimal" onFocus={selectAll} value={edit[i]?.[k]?.kg} onInput={(ev) => upd(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
+              <input aria-label={`Set ${k + 1} reps`} inputMode="numeric" onFocus={selectAll} value={edit[i]?.[k]?.reps} onInput={(ev) => upd(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
             </div>
           ))}
         </div>
