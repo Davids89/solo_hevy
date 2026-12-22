@@ -69,3 +69,12 @@ drop policy if exists "own photos" on storage.objects;
 create policy "own photos" on storage.objects for all to authenticated
   using      (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text)
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Grants: this project does not auto-grant table access to the API roles, so without these
+-- every request fails with 42501 "permission denied". RLS above still limits rows to the owner.
+-- anon may only SELECT exercises (RLS returns 0 rows): the keep-alive workflow gets 200 [].
+-- Nothing else needs a grant: no sequences (ids are text), the trigger function runs as part of
+-- the table write (no EXECUTE check for the caller), auth.uid() is already executable by both roles.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.exercises, public.routines, public.workouts, public.photos to authenticated;
+grant select on public.exercises to anon;

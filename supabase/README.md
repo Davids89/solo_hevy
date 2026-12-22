@@ -3,6 +3,8 @@
 1. **Project**: supabase.com > New project (Free plan). Note the region and the DB password.
 2. **Schema**: Dashboard > SQL Editor > New query > paste `supabase/schema.sql` > Run.
    Expect "Success. No rows returned". Re-running it is safe.
+   **Already ran it before the grants were added?** Run the whole file again: without the
+   `grant` lines at the end every request fails with `42501 permission denied for table ...`.
 3. **Email code (6 digits)**: Authentication > Emails > Templates > "Magic Link": make the
    body show the code, e.g. `<p>Your code: {{ .Token }}</p>` (the app asks for the code, not the link).
    Authentication > Sign In / Providers > Email: enabled; OTP length 6.

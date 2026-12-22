@@ -8,7 +8,7 @@ import { Workout } from './workout.tsx'
 import { History } from './history.tsx'
 import { Settings } from './settings.tsx'
 import { Profile } from './profile.tsx'
-import { Login } from './login.tsx'
+import { Login, SidebarSync } from './login.tsx'
 import { startSync, syncEnabled } from './sync.ts'
 import { Icon, type IconName } from './ui.tsx'
 import { fmtLive, type Active } from './logic.ts'
@@ -51,7 +51,7 @@ function MiniBar({ lifted, onDiscard }: { lifted: boolean; onDiscard: () => void
     onDiscard()
   }
   return (
-    <div class={'minibar' + (lifted ? ' lifted' : '')}>
+    <div class={'minibar' + (lifted ? ' lifted' : '') + (syncEnabled ? ' oversync' : '')}>
       <a href="#/workout">
         <span class="dot" />
         <b>Workout</b>
@@ -129,6 +129,7 @@ function App() {
           {nav('history', 'Home', 'home')}
           {nav('routines', 'Workout', 'dumbbell')}
           {nav('profile', 'Profile', 'person')}
+          <SidebarSync />
         </nav>
       )}
     </>

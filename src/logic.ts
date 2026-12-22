@@ -46,6 +46,12 @@ export function merge<T extends Sync>(local: T | undefined, cloud: T | undefined
   if (!local || (cloud && (cloud.updatedAt ?? 0) >= (local.updatedAt ?? 0))) return { row: cloud, from: 'cloud' }
   return { row: local, from: 'local' }
 }
+/** What a pulled photo row means for the local copy: the sync rule, plus 'same' (this version is already here, don't download it again). */
+export function photoPull(local: Sync | undefined, cloud: { updatedAt: number; deleted: boolean }): 'keep' | 'same' | 'delete' | 'download' {
+  if (merge(local, cloud).from === 'local') return 'keep'
+  if (local && !local.dirty && (local.updatedAt ?? 0) === cloud.updatedAt && !!local.deleted === cloud.deleted) return 'same'
+  return cloud.deleted ? 'delete' : 'download'
+}
 export type Photo = { exerciseId: string; dataUrl: string }
 export const PHOTO_MAX_PX = 800
 export const PHOTO_MAX_BYTES = 200_000
@@ -254,4 +260,21 @@ export function authError(e: { name?: string; status?: number } | null | undefin
   if (!online || e?.name === 'AuthRetryableFetchError' || e?.status === 0 || e instanceof TypeError)
     return 'No connection. You can keep using the app without signing in.'
   return 'That did not work. Check the email and code, or try again in a minute.'
+}
+
+/** Readable text for any thrown or returned error (Supabase errors are not always Error objects; never "{}"). */
+export function errText(e: any): string {
+  if (typeof e === 'string') return e || 'Unknown error'
+  const m = [e?.message, e?.error_description, e?.msg, e?.error].find((x) => typeof x === 'string' && x && x !== '{}')
+  const code = e?.statusCode ?? e?.code ?? e?.status
+  if (m) return code && !m.includes(String(code)) ? `${m} (${code})` : m
+  return code ? `Error ${code}` : 'Unknown error'
+}
+
+/** Storage "object not found": answered as 400 with statusCode "404", or as a plain 404. */
+export const isNotFound = (e: any) => e?.status === 404 || String(e?.statusCode) === '404' || /not.?found/i.test(e?.message ?? '')
+
+/** Home notice (T19): sync keeps failing and the last success is over 24 h old, or the first sync never completed. Offline never counts. */
+export function syncOverdue(status: string, lastOk: number | undefined, now: number): boolean {
+  return status === 'error' && (lastOk === undefined || now - lastOk > 864e5)
 }

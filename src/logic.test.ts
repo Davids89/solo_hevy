@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { merge, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary } from './logic.ts'
+import { merge, photoPull, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary, errText, isNotFound, syncOverdue } from './logic.ts'
 import type { Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
@@ -186,4 +186,36 @@ test('sync merge: higher wins, tie = cloud, tombstones follow updatedAt, missing
   assert.equal(merge(undefined, a(1)).from, 'cloud')
   assert.equal(merge(a(1), undefined).from, 'local')
   assert.equal(merge<{ updatedAt?: number }>({}, { updatedAt: 0 }).from, 'cloud') // missing updatedAt counts as 0
+})
+
+test('photo pull: sync rule decides, the same version is not downloaded again', () => {
+  const c = (updatedAt: number, deleted = false) => ({ updatedAt, deleted })
+  assert.equal(photoPull(undefined, c(1)), 'download')
+  assert.equal(photoPull(undefined, c(1, true)), 'delete')
+  assert.equal(photoPull({ updatedAt: 5, deleted: false, dirty: true }, c(3)), 'keep') // newer local photo waits to upload
+  assert.equal(photoPull({ updatedAt: 5, deleted: true, dirty: true }, c(3)), 'keep') // newer local removal wins
+  assert.equal(photoPull({ updatedAt: 3, deleted: false }, c(5)), 'download') // newer photo from the other device
+  assert.equal(photoPull({ updatedAt: 3, deleted: false }, c(5, true)), 'delete') // removed on the other device
+  assert.equal(photoPull({ updatedAt: 5, deleted: false, dirty: false }, c(5)), 'same') // my own upload coming back
+  assert.equal(photoPull({ updatedAt: 0, deleted: false, dirty: true }, c(0)), 'download') // tie: the cloud copy wins
+})
+
+test('sync errors: readable text, never "{}"', () => {
+  assert.equal(errText({ message: 'Object not found', statusCode: '404', status: 400 }), 'Object not found (404)')
+  assert.equal(errText({ message: '{}' }), 'Unknown error')
+  assert.equal(errText({ status: 500 }), 'Error 500')
+  assert.equal(errText(new Error('offline')), 'offline')
+  assert.equal(errText({ code: '42501', message: 'permission denied for table photos' }), 'permission denied for table photos (42501)')
+  assert.ok(isNotFound({ status: 400, statusCode: '404', message: 'Object not found' }))
+  assert.ok(isNotFound({ status: 404 }))
+  assert.ok(!isNotFound({ status: 413, statusCode: '413', message: 'Payload too large' }))
+})
+
+test('sync overdue: only errors, after 24 h or before the first success', () => {
+  const now = 10 * 864e5
+  assert.equal(syncOverdue('error', undefined, now), true) // first sync never completed
+  assert.equal(syncOverdue('error', now - 864e5 - 1, now), true)
+  assert.equal(syncOverdue('error', now - 3600e3, now), false)
+  assert.equal(syncOverdue('offline', undefined, now), false) // offline never triggers it
+  assert.equal(syncOverdue('idle', now - 5 * 864e5, now), false)
 })

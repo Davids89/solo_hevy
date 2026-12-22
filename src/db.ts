@@ -1,5 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
-import { live, merge, SCHEMA_VERSION, stamp, stripSync, tombstone, type Active, type Backup, type Exercise, type Routine, type Sync, type Workout } from './logic.ts'
+import { live, merge, photoPull, SCHEMA_VERSION, stamp, stripSync, tombstone, type Active, type Backup, type Exercise, type Routine, type Sync, type Workout } from './logic.ts'
 
 const BUILTINS: [string, string][] = [
   ['Bench Press', 'Chest'], ['Incline Bench Press', 'Chest'], ['Dumbbell Fly', 'Chest'], ['Push-Up', 'Chest'],
@@ -158,12 +158,12 @@ export async function setPhoto(id: string, url?: string) {
 }
 
 const TABLES = ['exercises', 'routines', 'workouts'] as const
-/** Dirty rows per synced table (photos are T18). */
+/** Dirty rows per synced table (photos: getDirtyPhotos). */
 export async function getDirty(store: (typeof TABLES)[number]) {
   return ((await (await dbp).getAll(store)) as ({ id: string } & Sync)[]).filter((r) => r.dirty)
 }
 export async function countDirty() {
-  return (await Promise.all(TABLES.map(getDirty))).reduce((n, l) => n + l.length, 0)
+  return (await Promise.all(TABLES.map(getDirty))).reduce((n, l) => n + l.length, (await getDirtyPhotos()).length)
 }
 /** Marks rows clean, but only if they were not edited since they were uploaded. */
 export async function markClean(store: (typeof TABLES)[number], sent: { id: string; updatedAt?: number }[]) {
@@ -184,5 +184,35 @@ export async function applyCloud(store: (typeof TABLES)[number], rows: { id: str
     if (m.from === 'cloud') tx.store.put(cloud as any), (changed = true)
   }
   await tx.done
+  return changed
+}
+
+// ---- Photos (T18): the store has no id in its values (key = exerciseId), so they get their own helpers.
+export async function getDirtyPhotos() {
+  const tx = (await dbp).transaction('photos')
+  const [keys, recs] = await Promise.all([tx.store.getAllKeys(), tx.store.getAll()])
+  return keys.flatMap((id, i) => (recs[i].dirty ? [{ id, ...recs[i] }] : []))
+}
+export const getPhotoRec = async (id: string) => (await dbp).get('photos', id)
+/** Marks a photo clean, but only if it was not changed since it was uploaded. */
+export async function markPhotoClean(id: string, updatedAt?: number) {
+  const tx = (await dbp).transaction('photos', 'readwrite')
+  const cur = await tx.store.get(id)
+  if (cur && cur.updatedAt === updatedAt) tx.store.put({ ...cur, dirty: false }, id)
+  await tx.done
+}
+/** Applies pulled photos (downloaded images in dataUrl) with the sync rule. Returns true if local photos changed. */
+export async function applyCloudPhotos(rows: { id: string; updatedAt: number; deleted: boolean; dataUrl: string }[]) {
+  const tx = (await dbp).transaction('photos', 'readwrite')
+  let changed = false
+  for (const c of rows) {
+    // Checked again: the local photo may have changed while the image downloaded.
+    const act = photoPull(await tx.store.get(c.id), c)
+    if (act === 'keep' || act === 'same' || (act === 'download' && !c.dataUrl)) continue
+    tx.store.put({ dataUrl: act === 'delete' ? '' : c.dataUrl, updatedAt: c.updatedAt, deleted: c.deleted, dirty: false }, c.id)
+    changed = true
+  }
+  await tx.done
+  if (changed) await loadPhotos()
   return changed
 }

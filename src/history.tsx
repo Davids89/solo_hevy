@@ -4,6 +4,7 @@ import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, setCount, toNum, v
 import { EmptyState, Header, Menu, RoundButton, StatBlock, selectAll } from './ui.tsx'
 import { useSynced } from './sync.ts'
 import { Thumb } from './exercises.tsx'
+import { SyncNotice } from './login.tsx'
 
 const PAGE = 50
 const open = (id: string) => (location.hash = `#/history/${id}`)
@@ -42,6 +43,7 @@ function List() {
   return (
     <>
       <Header title="Home" />
+      <SyncNotice />
       {due && (
         <div class="card notice">
           <span>No backup in the last 7 days.</span>

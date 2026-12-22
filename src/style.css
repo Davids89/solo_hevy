@@ -243,7 +243,7 @@ main:focus { outline:none }
 /* Press feedback on clickable rows (T36), after the hover rules so it wins */
 .wcard, .pick { transition:background-color var(--t-fast) var(--ease-out) }
 .wcard:active, .tile:active, .pick:active { background:var(--surface-2) }
-@media (min-width:1280px) { .rgrid { display:grid; grid-template-columns:1fr 1fr; gap:0 12px } }
+@media (min-width:1280px) { .rgrid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 12px } }
 
 /* Sign in (T15): mobile = full-screen page; desktop = centred 400px card. */
 .lbrand, .lback { display:none }
@@ -262,4 +262,25 @@ button.full { width:100%; min-height:48px }
   .lcard { width:100%; background:var(--surface); padding:24px; margin:0 }
   .lcard .round { display:none }
   .lcard .hdr.bar3 > h1 { text-align:left; font-size:20px }
+}
+
+/* Sync status (T19, spec 8): colour is never the only signal (icon shape + text). Offline is neutral, not red. */
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.sync { display:flex; align-items:center; gap:var(--s2); min-height:44px; font-size:15px; font-weight:600 }
+.sync svg { flex:none }
+.sync small { color:var(--dim); font-size:13px; font-weight:400 }
+.sync.ok { color:var(--ok) } .sync.busy { color:var(--acc-text) } .sync.err { color:var(--bad-text) }
+.sync.out, .sync.off, .sync.wait { color:var(--dim) }
+button.syncbtn { min-height:44px; font-size:inherit }
+@media (prefers-reduced-motion: no-preference) { .sync.busy svg { animation:spin 1s linear infinite } }
+@keyframes spin { to { transform:rotate(360deg) } }
+nav .sidesync { display:none }
+@media (min-width:900px) {
+  .syncbtn { display:none }
+  nav .sidesync { display:flex; margin-top:auto; color:inherit; font-size:15px }
+  nav .sidesync .sync { min-width:0 }
+  nav .sidesync .sync { line-height:1.25 }
+  nav .sidesync .sync small { display:block }
+  /* the mini-bar sits above the sync row */
+  .minibar.oversync, .minibar.lifted.oversync { bottom:68px }
 }

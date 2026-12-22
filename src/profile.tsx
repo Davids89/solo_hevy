@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { getLive, getMeta } from './db.ts'
 import { backupDue, fmtDuration, fmtKg, weekSummary } from './logic.ts'
-import { Account } from './login.tsx'
+import { Account, SyncButton } from './login.tsx'
 import { Header, RoundButton, StatBlock } from './ui.tsx'
 import { useSynced } from './sync.ts'
 
@@ -20,7 +20,7 @@ export function Profile() {
   useSynced(load)
   return (
     <>
-      <Header title="Profile" right={<RoundButton label="Settings" icon="gear" onClick={() => (location.hash = '#/settings')} />} />
+      <Header title="Profile" right={<><SyncButton /><RoundButton label="Settings" icon="gear" onClick={() => (location.hash = '#/settings')} /></>} />
       <div class="card summary">
         <StatBlock label="Total workouts" value={s.total} />
         <StatBlock label="Workouts this week" value={s.workouts} />
