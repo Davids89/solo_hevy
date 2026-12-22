@@ -402,6 +402,667 @@ and token values can drift in later tasks.
 ### Notes
 Depends on T24-T32.
 
+# Redesign tasks
+
+Source: `docs/designs/spec.md` (style and layout reference only) plus the user's decisions
+(2026-12-16). Every task keeps the data model as is: **no schema change, no backup version bump**.
+Status: proposed, not yet approved as GitHub issues.
+
+## User decisions that apply to every task
+- Take layout, colours and structure only. No Hevy logo, names or social / paid / sensor items
+  (feed social parts, likes, PRO, Discover, followers, bpm, watch).
+- 3 tabs: Home (`#/history`), Workout (`#/routines`), Profile (`#/profile`, new). Exercises
+  (`#/exercises`) and Settings (`#/settings`) live under Profile. Every existing hash route keeps working.
+- Not built: rest timer, Note, Records, statistics / charts / calendar / measures, folders,
+  Explore, equipment filter, custom +/- keypad, reps-only exercise type (always kg + reps),
+  title dropdowns, the "Settings" button on the empty workout, Home search.
+- Picker: one tap adds the exercise and closes.
+- Delete a set: swipe left, plus an accessible menu alternative.
+
+## Order and parallel work
+
+| Wave | Tasks (parallel inside a wave) | Main files |
+|---|---|---|
+| 1 | T1, T2 | T1 `style.css`, new `ui.tsx`, `Thumb` in `exercises.tsx` / T2 `logic.ts`, `logic.test.ts` |
+| 2 | T3, T5, T7, T9, T11 | T3 `main.tsx`, new `profile.tsx`, `settings.tsx` / T5 `workout.tsx` / T7 `exercises.tsx` (Picker) / T9 `routines.tsx` (List) / T11 `history.tsx` |
+| 3 | T4, T6, T8 | T4 `main.tsx` / T6 `workout.tsx` (+ `ui.tsx`) / T8 `exercises.tsx` (Exercises screen) |
+| 4 | T10 | `routines.tsx` (Editor) |
+| 5 | T12 | none (verification pass) |
+
+Dependencies: T3, T5, T7, T9, T11 need T1 (and T2 where noted). T4 needs T3. T6 needs T5.
+T8 needs T7. T10 needs T9 and T6 (reuses the swipe-to-delete set row). T12 needs everything.
+Each wave-2 task touches a different file, so they can be built in parallel and merged without conflicts.
+
+Shared acceptance criteria for every UI task (from spec section 7, checked per screen touched):
+- [ ] Every interactive element shows a visible focus ring (2 px `--acc-text`, 2 px offset) when reached by keyboard.
+- [ ] Every icon-only control has an accessible name (`aria-label`).
+- [ ] Text contrast is at least 4.5:1 (3:1 for 18 px bold and larger) on `--bg` and `--card`.
+- [ ] At 320 px width and the largest text size nothing is cut off; touch targets are at least 44 x 44 px.
+- [ ] Long exercise / routine names wrap or end in an ellipsis and never push buttons off screen.
+- [ ] Nothing from the "not built" list above appears.
+
+---
+
+## T1. Add design tokens, base styles and shared UI components
+
+**Problem:** The app uses an older dark palette, small titles, square thumbnails and ad-hoc buttons; every redesigned screen needs the same building blocks.
+**Goal:** One set of tokens and small shared components that every later task reuses, with no screen redesigned yet.
+**Priority:** P0 (blocks all UI tasks)
+
+### Acceptance criteria
+- [ ] Given `style.css`, when I read `:root`, then the tokens from spec 2 exist with these values: `--bg #000`, `--card #1c1c1e`, `--card-2 #2c2c2e`, `--line #2a2a2c`, `--fg #fff`, `--dim #8e8e93`, `--acc #0a84ff`, `--acc-text #409cff`, `--bad #ff453a`, `--ok #30d158`.
+- [ ] Given any existing screen, when I open it after this task, then it still works and only looks different (new colours, 16 px side padding, 12 px radius on cards and buttons).
+- [ ] Given the buttons, when rendered, then primary = `--acc` fill, 17 px semibold label, at least 48 px high; secondary = `--card` fill; danger = `--card` fill with `--bad` text.
+- [ ] Given `src/ui.tsx`, when used by a screen, then it offers: `Icon` (inline SVG, `currentColor`, 24 px: home, dumbbell, person, plus, search, gear, chevron-down, chevron-up, chevron-left, trash, check, more, clipboard), `Header` (large title for tabs, or left / title / right slots), `RoundButton` (44 px circle, requires `aria-label`), `PillAction` (disabled = grey, still visible), `StatBlock` (13 px dim label over 20 px value), `EmptyState` (dumbbell icon, title, text, optional button), `Menu` (kebab button that opens a small list of actions) and `Sheet` (full-screen layer above everything, including the tab bar).
+- [ ] Given a `Menu`, when I open it with touch or keyboard, then its items are buttons that can be reached with Tab, Escape or tapping outside closes it, and focus returns to the kebab.
+- [ ] Given a `Sheet`, when open, then it covers the tab bar and banners, respects the top safe area, and the page behind does not scroll.
+- [ ] Given `Thumb`, when rendered, then it is round (50%) and accepts a size (40 / 44 / 56 px, default 40); the photo / bundled image / initial fallback and tap-to-zoom keep working.
+- [ ] Given `prefers-reduced-motion: reduce`, when a sheet or menu opens, then there is no slide or fade; otherwise transitions last 150-200 ms.
+- [ ] Given focus, when I Tab through any screen, then each control shows the focus ring.
+
+### Out of scope
+- Redesigning any screen layout (T3-T11). `Chip` component (the muscle filter uses a native `select`). Light theme. Web fonts. Glass / blur on the tab bar.
+
+### Notes
+No dependencies. No new npm dependency (no icon library).
+
+---
+
+## T2. Add pure helpers for stats, formatting, recents and weekly summary
+
+**Problem:** The new screens show Volume, Sets, live duration, relative dates, recent exercises and a weekly summary; none of these are computed today.
+**Goal:** Pure, tested functions in `logic.ts` so UI tasks only display results.
+**Priority:** P0 (blocks T3, T4, T5, T6, T7, T11)
+
+### Acceptance criteria
+- [ ] Given a finished workout or an active one, when I compute volume, then it is the sum of kg x reps of done sets only (for an active workout only ticked sets count; empty / invalid strings count as 0).
+- [ ] Given the same, when I compute the set count, then it counts done sets only.
+- [ ] Given a live duration in ms, when formatted, then it reads `6s`, `59s`, `12m`, `1h 05m`.
+- [ ] Given a finished workout's duration, when formatted for a card, then it reads like `45min`, `1h 10min`.
+- [ ] Given a volume, when formatted, then it uses a locale thousands separator and ` kg` (e.g. `4.311 kg` in es-ES).
+- [ ] Given a date less than 7 days ago, when formatted, then it is relative ("today", "yesterday", "5 days ago"); otherwise a locale date.
+- [ ] Given workouts newest first, when I ask for recent exercises, then I get distinct exercise ids in most-recent-use order, up to a limit (default 10).
+- [ ] Given workouts and "now", when I ask for the week summary, then I get workouts this week, total time this week and volume this week (week starts Monday, local time), plus the total workout count.
+- [ ] Given the previous sets for one exercise added mid-workout, when needed, then the existing `collectLast` is reused (no duplicate function).
+- [ ] `npm test` passes with new tests covering each case above, including empty input.
+
+### Out of scope
+- Any UI. Records / PRs. Any storage or schema change.
+
+### Notes
+No dependencies; parallel with T1. Only `src/logic.ts` and `src/logic.test.ts`.
+
+---
+
+## T3. Switch to 3 floating tabs and add the Profile screen
+
+**Problem:** There are 4 tabs; the redesign has 3 (Home, Workout, Profile) and Exercises / Settings must still be reachable.
+**Goal:** New tab bar, `#/profile` with a summary and access tiles, Settings with a back header.
+**Priority:** P0
+
+### Acceptance criteria
+- [ ] Given the app is open, when I look at the bottom, then there are exactly 3 tabs (Home, Workout, Profile), icon over a 12 px label, in a floating pill 16 px from the sides and `max(16px, safe-area-bottom)` from the bottom; the active tab is highlighted and has `aria-current="page"`.
+- [ ] Given `#/exercises` or `#/settings`, when shown, then the Profile tab is the active one.
+- [ ] Given the active workout (`#/workout`) or the routine editor (`#/routines/:id`), when shown, then the tab bar is hidden.
+- [ ] Given the tab bar is visible, when I scroll to the end of any list, then the last item is not hidden behind it.
+- [ ] Given every old route (`#/history`, `#/history/:id`, `#/routines`, `#/routines/:id`, `#/workout`, `#/exercises`, `#/settings`) and an empty hash, when opened, then each shows the same screen as before; an empty hash shows Home.
+- [ ] Given `#/profile`, when it opens, then I see the title "Profile", a gear button (`aria-label="Settings"`) that opens Settings, a summary card (total workouts, workouts this week, time this week, volume this week) and two tiles: Exercises (opens `#/exercises`) and Backup (opens `#/settings`, shows the last export date in dim text, and a warning colour when a backup is overdue per `backupDue`).
+- [ ] Given no workouts, when Profile opens, then the numbers show 0 and nothing breaks.
+- [ ] Given Settings, when it opens, then it has a header with a back chevron (`aria-label="Back"`) to `#/profile`.
+- [ ] Given Profile, when shown, then there is no username, avatar, followers, chart, "profile finished" banner, Statistics / Measures / Calendar tile.
+- [ ] Given a workout is open and I am not on `#/workout`, when I look, then the existing "Workout in progress" banner still works (replaced in T4).
+
+### Out of scope
+- Mini-bar (T4). Exercises screen header and layout (T8). Charts.
+
+### Notes
+Depends on T1, T2. Files: `main.tsx`, new `profile.tsx`, `settings.tsx`.
+
+---
+
+## T4. Replace the workout banner with a floating mini-bar
+
+**Problem:** The yellow "Workout in progress" banner takes the top of every screen and gives no information.
+**Goal:** A compact bar above the tab bar to return to or discard the open workout.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given a workout in progress, when I am on any screen other than `#/workout`, then a pill shows above the tab bar with a green dot, "Workout", the live elapsed time (ticks every second, T2 format) and "N exercises" or "No exercise".
+- [ ] Given the mini-bar, when I tap it (outside the trash), then `#/workout` opens.
+- [ ] Given the mini-bar, when I tap the red trash (`aria-label="Discard workout"`), then I am asked to confirm; on confirm the workout is deleted and the bar disappears; on cancel nothing changes.
+- [ ] Given no workout in progress, when on any screen, then there is no mini-bar.
+- [ ] Given the mini-bar and the tab bar, when I scroll to the end of a list, then neither hides the last item nor the home-indicator safe area.
+- [ ] Given the yellow "Workout in progress" banner, when the app runs, then it no longer exists; the add-to-home-screen and update banners still show when relevant.
+- [ ] Given I close the app mid-workout, when I reopen it, then `#/workout` opens as before.
+
+### Out of scope
+- Muscle-map or any other stat in the bar.
+
+### Notes
+Depends on T3 (same file `main.tsx`). Live time must not re-render the whole app each second (only the bar).
+
+---
+
+## T5. Redesign the active workout screen (top bar, live stats, empty state)
+
+**Problem:** The workout screen has a plain title and Finish / Discard at the bottom, no live feedback and no way to leave it without finishing.
+**Goal:** Top bar with minimise / title / Finish, live Duration / Volume / Sets, Hevy-like exercise blocks.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given I start an empty workout, when the screen opens, then I see a sticky top bar (round chevron-down `aria-label="Minimise workout"`, title, blue "Finish" pill), a sticky strip with Duration (blue, counting up every second), Volume and Sets, and the empty state: dumbbell icon, "Get started", "Add an exercise to start your workout", primary "+ Add Exercise" and a full-width red "Discard Workout" (no "Settings" button).
+- [ ] Given a workout from a routine, when it opens, then the title is the routine name; for an empty workout the title is "Log Workout".
+- [ ] Given a workout, when I tick or untick a set, then Volume and Sets change at once and the change is saved to IndexedDB at once.
+- [ ] Given a workout with 0 ticked sets, when I tap Finish, then the existing message shows in `--bad` under the stats strip and nothing is saved.
+- [ ] Given I tap minimise, when it runs, then Home opens and the workout stays open (reachable from the banner / mini-bar).
+- [ ] Given an exercise block, when shown, then it has a 40 px round avatar, the name in `--acc-text` 17 px bold, and a kebab menu with "Remove exercise" (replaces the red x).
+- [ ] Given the set table, when shown, then it has a header SET / KG / REPS / check; the set number sits in a rounded box; KG and REPS inputs keep the iOS number keypads (`inputMode`); the check is 44 px, and a done set has `--ok` fill and a tinted row; the focused input has a 2 px `--acc` border.
+- [ ] Given "+ Add Set", when tapped, then a set is added copying the previous set (as today).
+- [ ] Given exercises in the workout, when I scroll to the end, then I see "+ Add Exercise" (primary) and "Discard Workout" (danger); Finish is only in the top bar.
+- [ ] Given "+ Add Exercise", when tapped, then the Picker opens (as a sheet once T7 is merged); picking adds the exercise and closes it.
+- [ ] Given Discard, when tapped, then the existing confirm is shown.
+
+### Out of scope
+- PREVIOUS column and set deletion changes (T6). Rest timer, Note, clock icon, muscle map, custom keypad, reps-only exercises.
+
+### Notes
+Depends on T1, T2. File: `workout.tsx` only. Keep the `−` delete button on each set until T6 replaces it. The Picker keeps its current props, so T5 and T7 do not depend on each other.
+
+---
+
+## T6. Add the PREVIOUS column and swipe-to-delete sets in the workout
+
+**Problem:** At the gym you need to see what you lifted last time; and the `−` button on every set clutters the row and is easy to hit by mistake.
+**Goal:** Show last time's set next to each set; delete a set by swiping left or from a menu.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given an exercise I did in an earlier finished workout, when it is in the active workout (from a routine or added mid-workout), then the PREVIOUS column shows that workout's set at the same position in dim text as `20 kg x 8`; when there is no set at that position or no history, it shows `-`.
+- [ ] Given a set row, when I swipe it left, then a red "Delete" action appears; tapping it removes the set; swiping back or tapping elsewhere hides it.
+- [ ] Given a set row, when I tap the set number (a button with `aria-label="Set N options"`), then a menu opens with "Delete set", which removes that set (works with keyboard and VoiceOver, no swipe needed).
+- [ ] Given the old `−` button, when the task is done, then it no longer exists.
+- [ ] Given I delete a set, when I reopen the app, then the deletion is kept (saved at once).
+- [ ] Given vertical scrolling over set rows, when I scroll, then no set is deleted by accident (a swipe needs a clear horizontal move).
+- [ ] Given a backup made before the change, when imported, then everything loads (no schema change; any "previous" data lives only in the active workout or is computed).
+
+### Out of scope
+- Set types (warm-up, drop set). Deleting sets in history detail. Tap PREVIOUS to copy it into the set (add later if wanted).
+
+### Notes
+Depends on T5. The swipe row should be a small shared component in `ui.tsx` so T10 reuses it. Decision taken (not in the spec): the menu alternative opens from the set number, as Hevy does; flag if the user prefers the exercise kebab ("Remove last set").
+
+---
+
+## T7. Turn the exercise picker into a full-screen sheet with recents and muscle filter
+
+**Problem:** The picker expands inline inside the page, shows one flat A-Z list and only searches by name.
+**Goal:** "Add Exercise" sheet with search, muscle filter, Recent Exercises and Create.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given I tap "+ Add Exercise" (workout or routine), when the sheet opens, then I see "Cancel" (left), "Add Exercise" (title), "Create" (right), a 44 px search field with a magnifier, a muscle filter ("All Muscles" + the `MUSCLES` list, native select), a "Recent Exercises" section and then "All Exercises" A-Z; the keyboard is not opened automatically.
+- [ ] Given I have finished workouts, when the sheet opens, then "Recent Exercises" lists up to 10 exercises in most-recent-use order (deleted exercises skipped); with no history, the section is not shown.
+- [ ] Given I type in search or choose a muscle, when the list updates, then both sections are filtered by name and muscle together.
+- [ ] Given a row, when shown, then it has a 56 px round avatar, the name (17 px) and the muscle in dim; rows are separated by hairlines, not cards; there is no (i) button.
+- [ ] Given a row, when I tap it, then the exercise is added and the sheet closes (one tap); tapping the avatar still zooms the image instead.
+- [ ] Given a search with no match, when the list is empty, then I see "No exercises match 'xxx'" and a "Create exercise" button.
+- [ ] Given "Create" (or "Create exercise"), when I fill name and muscle and save, then the exercise is created with the existing rules (name required, no duplicate names), added to the workout / routine, and the sheet closes; the search text is used as the starting name.
+- [ ] Given "Cancel", when tapped, then the sheet closes and nothing is added.
+- [ ] Given the sheet is open, when shown, then the tab bar and mini-bar are covered.
+
+### Out of scope
+- Multi-select, equipment filter, exercise info screen, autofocus.
+
+### Notes
+Depends on T1, T2 (recents). File: `exercises.tsx` (Picker). Keep the `onPick` / `onCancel` props so workout and routine code do not change. Reuse the existing create form logic from `Exercises` rather than a second copy.
+
+---
+
+## T8. Redesign the Exercises screen with a back header and row menus
+
+**Problem:** Each row has up to 4 buttons, which do not fit with bigger avatars, and after T3 the screen sits under Profile with no way back except the tab.
+**Goal:** Clean rows with one kebab menu and a header with back to Profile.
+**Priority:** P2
+
+### Acceptance criteria
+- [ ] Given `#/exercises`, when it opens, then the header has a back chevron (`aria-label="Back"`) to `#/profile`, the title "Exercises" and a "New" action.
+- [ ] Given a row, when shown, then it has a 56 px round avatar, name, muscle in dim and one kebab (`aria-label="Options for <name>"`).
+- [ ] Given the kebab, when opened, then it offers "Photo", "Remove photo" (only when I have a photo), "Edit" and "Delete" (only for custom exercises); each does what the old buttons did (including the delete warning with usage counts).
+- [ ] Given search, when I type, then the list filters as today.
+- [ ] Given an empty search result, when shown, then I see "No exercises match 'xxx'".
+
+### Out of scope
+- Muscle filter on this screen, exercise detail or stats.
+
+### Notes
+Depends on T7 (same file) and T1.
+
+---
+
+## T9. Redesign the Workout tab (routine list)
+
+**Problem:** The routine list shows only names and counts, with Edit / Start buttons squeezed in each row, and delete is buried in the editor.
+**Goal:** Hevy-like Workout tab: Start Empty Workout, New Routine and routine cards with a menu.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given the Workout tab, when it loads, then I see the large title "Workout" (no dropdown, no PRO), a full-width secondary "+ Start Empty Workout", a "Routines" section with a full-width "New Routine" button (clipboard icon) and a "My Routines (N)" heading.
+- [ ] Given a routine, when shown, then it is a card with the name (17 px bold, may wrap to 2 lines), a 44 px kebab (`aria-label="Options for <name>"`), the exercise names joined by ", " on one dim line ending in an ellipsis, and a full-width primary "Start Routine".
+- [ ] Given a routine whose exercise was deleted, when shown, then that exercise is skipped in the names line.
+- [ ] Given the kebab, when opened, then it offers "Edit" (opens `#/routines/:id`) and "Delete" (asks to confirm; on confirm the routine disappears from the list; past workouts are not affected).
+- [ ] Given "Start Routine" or "Start Empty Workout", when tapped, then it behaves as today (or returns to the workout already in progress).
+- [ ] Given no routines, when the tab loads, then I see the empty state "No routines yet" with a "New Routine" button.
+
+### Out of scope
+- Folders, Explore, collapsing "My Routines", reordering routines.
+
+### Notes
+Depends on T1. File: `routines.tsx` (List only), so it can run in parallel with T3, T5, T7, T11.
+
+---
+
+## T10. Turn the routine editor into a "Create / Edit Routine" sheet
+
+**Problem:** The editor is a plain page; Cancel silently loses changes; an empty name only fails on Save.
+**Goal:** Full-screen editor like the mockup, with a guarded Cancel and the same exercise blocks as the workout.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given `#/routines/new`, when it opens, then the header shows "Cancel" (left), "Create Routine" (title) and "Save" (right), a big "Routine title" input (24 px, underline only, focused) and the empty state "Get started by adding an exercise to your routine." with "+ Add exercise"; the tab bar is hidden.
+- [ ] Given `#/routines/:id`, when it opens, then the title is "Edit Routine" and the header has a kebab with "Delete routine" (asks to confirm, as today).
+- [ ] Given the title is empty (or only spaces), when I look at Save, then it is disabled (grey, still visible); when I type a title it becomes enabled and saves; the "Name is required" message is gone.
+- [ ] Given unsaved changes (name, exercises, sets, order), when I tap Cancel, then I am asked "Discard changes?"; with no changes it closes at once.
+- [ ] Given an exercise in the routine, when shown, then it has a round avatar, the name and a kebab with "Move up", "Move down" (hidden or disabled at the ends) and "Remove"; sets show SET / KG / REPS and "+ Add Set".
+- [ ] Given a set, when I swipe it left or use the set number menu, then I can delete it (same component as T6).
+- [ ] Given Save, when tapped with a title, then the routine is saved as today and I return to the Workout tab.
+
+### Out of scope
+- Drag-and-drop reordering, PREVIOUS column in the editor, notes, rest times.
+
+### Notes
+Depends on T9 (same file) and T6 (shared set row). The browser / iOS back gesture is not guarded (only Cancel); say if that matters.
+
+---
+
+## T11. Redesign Home as workout cards and restyle the workout detail
+
+**Problem:** History rows show only title, date, minutes and count; nothing about what was done.
+**Goal:** Feed-style cards with key stats and the first exercises, for one user.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given saved workouts, when Home loads, then I see the large title "Home" and each workout as a card: title (20 px bold), relative date in dim, stats Time / Volume / Sets (T2 formats), and the first 3 exercises as 56 px round avatar + "N sets Name"; "See N more exercises" in dim only when there are more than 3.
+- [ ] Given a card, when I tap anywhere on it (except an avatar, which zooms), then the workout detail opens.
+- [ ] Given a backup is overdue (7 days), when Home loads, then a notice card on top shows the message, "Export now" (to Settings) and "Dismiss".
+- [ ] Given no workouts, when Home loads, then I see the empty state "No workouts yet", "Start a workout from the Workout tab" and a button to `#/routines`.
+- [ ] Given more than 50 workouts, when I reach the end, then "Load more" (full-width secondary) loads the next 50 as today.
+- [ ] Given Home, when shown, then there is no "Start empty workout" button, no bell, no search, no likes / comments / share, no Records, no bpm, no suggested athletes.
+- [ ] Given the workout detail, when it opens, then it has a header with a back chevron (to Home), the title and a kebab with "Delete" (confirm as today); I can still edit kg / reps and "Save changes".
+- [ ] Given 600 seeded workouts (`seed(600)`), when Home loads and I scroll, then it stays smooth (keep `content-visibility` on cards).
+
+### Out of scope
+- Home search, title dropdown, social elements, adding / deleting sets in the detail.
+
+### Notes
+Depends on T1, T2. File: `history.tsx` only.
+
+---
+
+## T12. Verify accessibility, layout and data safety across the redesign
+
+**Problem:** The cross-screen criteria from spec section 7 can only be checked once every screen is done.
+**Goal:** One verification pass on a real iPhone (installed PWA) and desktop Safari / Chrome with a keyboard; fix small issues found or open follow-up tasks.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given every screen, when I Tab through with an external keyboard, then every control has a visible focus ring and every icon-only control has an accessible name (VoiceOver reads it).
+- [ ] Given every text / background pair, when measured, then contrast is at least 4.5:1 (3:1 for 18 px bold and larger).
+- [ ] Given `prefers-reduced-motion: reduce`, when I open a sheet or menu, then there is no slide or fade.
+- [ ] Given an iPhone with a home indicator, when the tab bar and the mini-bar show, then neither overlaps the last list item nor the safe area.
+- [ ] Given a 320 px wide screen and the largest text size, when I view each screen, then nothing is cut off and set rows stay usable (inputs at least 44 px).
+- [ ] Given very long exercise and routine names, when shown in cards, rows, the workout and the mini-bar, then they wrap or end in an ellipsis without pushing buttons out.
+- [ ] Given a backup exported before the redesign, when imported, then everything loads; a new export still says `schemaVersion: 2`.
+- [ ] Given airplane mode, when I use every screen, then everything works (no network requests, no web fonts).
+- [ ] `npm test` and `npm run build` pass.
+
+### Out of scope
+- New features. Larger fixes become new tasks.
+
+### Notes
+Depends on T1-T11.
+
+---
+---
+
+# Sync, account and responsive tasks
+
+Source: the user's decisions (2026-12-19), `docs/product.md` (updated the same day) and the
+designer's spec `docs/designs/responsive-auth-spec.md` (mockup `responsive-auth.html`; section 10
+= UI acceptance criteria). Unlike T1-T12, these tasks **do change the data model** (IndexedDB
+version 3).
+Status: T13-T22 approved by the user (2026-12-19). T23 (keep-alive ping) added after that,
+at the user's request.
+
+## User decisions that apply to every task
+- Backend: Supabase (Postgres + Auth + row-level security + Storage), Free tier, kept awake by a
+  scheduled ping (T23).
+- Local-first: IndexedDB stays the working copy; the app works offline and signed out. Sync runs
+  in the background. The active workout (`active` store) is never synced.
+- Login is optional and never a gate. Sign-in uses a **6-digit code sent by email** and typed into
+  the app (on the installed iPhone app an email link opens Safari, not the app). **No Google**, no
+  password, no sign-up screen: public sign-up is closed and the owner's user is created once in
+  the Supabase dashboard.
+- Signing out keeps the data on the device and only stops sync.
+- First sign-in with data on both sides merges after a confirmation (sync rule below).
+- JSON backup export / import stays, signed in or not. Importing a backup while signed in
+  replaces the data on every device (imported rows get `updatedAt = now`; rows not in the backup
+  become tombstones).
+- The user pastes `supabase/schema.sql` into the Supabase SQL editor and adds the GitHub
+  repository variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` themselves.
+
+## Differences from the designer's spec (spec loses where it conflicts with the decisions above)
+- Spec 7.2 items 2-3 (Google button, "or" divider), 5 (password), 7 (forgot password, sign-up
+  toggle) and 9 (sign-up success panel) are **not built**. The spec 10 criteria about the sign-up
+  toggle and password do not apply. T15 defines the code flow, reusing the spec's layout, value
+  line, error line and states.
+- Everything else in the spec applies as written.
+
+## Sync rule (exact; T13, T16, T17 and T18 all follow it)
+- Synced kinds: exercises (built-in and custom), routines, finished workouts, my photos. Each row
+  is identified by kind + `id` and carries `updatedAt` (ms, set by the device that made the change)
+  and `deleted` (tombstone).
+- Every local create, edit or delete sets `updatedAt = Date.now()`. A delete is a tombstone row,
+  never a removal, so it travels like an edit.
+- For the same kind + id, the copy with the **higher `updatedAt` wins**, whether it is an edit or
+  a tombstone. **On a tie the cloud copy wins.** The database enforces it: an upsert only changes
+  a row when the incoming `updatedAt` is strictly higher.
+- A row that exists on only one side is copied to the other. Merging never deletes anything
+  except through a tombstone that is newer than the other copy.
+- Rows that exist when IndexedDB upgrades to version 3 get `updatedAt = 0`, so any cloud copy of
+  the same id wins. Built-in exercises have the same ids on every device, so they never duplicate.
+- The first sign-in on a device uses the same rule; only the confirmation UI differs (T17).
+
+## Order and parallel work
+
+| Wave | Tasks (parallel inside a wave) | Main files |
+|---|---|---|
+| A | T13, T14, T20 | T13 new `supabase/schema.sql` / T14 `db.ts`, `logic.ts`, every `.tsx` that writes / T20 `main.tsx`, `style.css` |
+| B | T15, T21, T23 | T15 new `src/sync.ts`, new `login.tsx`, `main.tsx`, `settings.tsx`, `profile.tsx`, `deploy.yml` / T21 `ui.tsx`, `style.css` / T23 new `.github/workflows/keepalive.yml` |
+| C | T16 | `sync.ts`, `db.ts`, `logic.ts` |
+| D | T17, T18, then T19 | T17 `sync.ts`, merge dialog / T18 `sync.ts`, `db.ts`, `exercises.tsx` / T19 `ui.tsx`, `settings.tsx`, `profile.tsx`, `main.tsx`, `history.tsx` |
+| E | T22 | none (verification pass) |
+
+Dependencies:
+- T15 needs T13 and T20 (`#/login` hides the sidebar). T23 needs T13 and the repository variables.
+- T16 needs T13, T14 and T15.
+- T17, T18 and T19 need T16. T19 also needs T20 (sidebar footer) and goes after T17 (shared files).
+- T21 needs T20 (shared `style.css`).
+- T22 needs T13-T21 and T23.
+
+T14 touches every screen file that writes, so merge it before other screen work.
+
+---
+
+## T13. Create the Supabase schema with per-user row-level security
+
+**Problem:** There is nowhere outside the device to keep the data.
+**Goal:** A versioned SQL file that creates the tables, security rules and photo bucket, which the user pastes into the SQL editor of their project.
+**Priority:** P0 (blocks T15-T19, T23)
+
+### Acceptance criteria
+- [ ] Given `supabase/schema.sql`, when pasted into the SQL editor of an empty project, then it creates tables `exercises`, `routines`, `workouts` and `photos`, each with `user_id` (default `auth.uid()`), `id` (text), `data` (jsonb, the same object the app keeps in IndexedDB), `updated_at` (bigint, client ms), `deleted` (boolean) and `server_updated_at` (timestamptz, set by a trigger on every insert and update); primary key `(user_id, id)`; index on `(user_id, server_updated_at)`. Running it twice does not fail.
+- [ ] Given RLS on every table, when queried, then select / insert / update / delete only touch rows where `user_id = auth.uid()`. With the publishable key and no session, every query returns 0 rows and every write fails.
+- [ ] Given a cloud row with `updated_at` = 200, when an upsert arrives with `updated_at` 100 or 200, then the row does not change; with 201 it does (sync rule: strictly higher wins, enforced in the database).
+- [ ] Given Storage, when the script runs, then a private bucket `photos` exists, and a signed-in user can only read and write objects under `<their user id>/`.
+- [ ] Given Auth settings, when checked, then new sign-ups are disabled, email OTP is enabled with the email template sending the 6-digit code (`{{ .Token }}`), and the owner's user exists. These manual dashboard steps are a short checklist at the top of `schema.sql`.
+- [ ] Given the `photos` table, when used, then `data` holds only metadata (Storage path), never the image.
+
+### Out of scope
+- App code. Realtime. Server functions. Multiple users or sharing.
+
+### Notes
+No dependency on app tasks. EU region recommended (the owner is in Spain). Tie rule: if the developer already wrote "reject only older" (`<`), change it to `<=` (cloud wins on a tie).
+
+---
+
+## T14. Add `updatedAt`, tombstones and a dirty flag to the local data layer
+
+**Problem:** Sync needs to know what changed, when, and what was deleted. Today rows are overwritten and deleted in place from 13 call sites spread over the screens.
+**Goal:** Every write goes through `db.ts`, stamps the row and keeps deletes as tombstones. No network yet.
+**Priority:** P0 (blocks T16)
+
+### Acceptance criteria
+- [ ] Given IndexedDB version 2 with data, when the new version opens, then it upgrades to version 3 and every existing exercise, routine, workout and photo gets `updatedAt: 0`, `deleted: false` and is marked dirty (so a first sync uploads it, but a cloud copy of the same id wins).
+- [ ] Given any save or delete in the app (exercise create / edit / delete, routine save / delete, workout finish / edit / delete, photo set / remove), when it runs, then it goes through a helper in `db.ts` that sets `updatedAt = Date.now()` and dirty. A delete keeps the row with `deleted: true` instead of removing it. No `.tsx` file calls `put` / `delete` on these stores directly any more.
+- [ ] Given a tombstoned row, when any screen lists, counts or looks up data (Home, Profile stats, routines, exercises, picker recents, `usage`, PREVIOUS column), then the row does not appear.
+- [ ] Given the `active` store, when the workout is edited, then nothing about it changes (no stamp, no dirty flag).
+- [ ] Given export, when I back up, then tombstones and the dirty flag are not in the file; a v1 or v2 backup still imports.
+- [ ] Given import, when it runs, then imported rows get `updatedAt = now` and dirty, and rows not in the backup become tombstones (so the import reaches other devices later).
+- [ ] Given a 600-workout seed, when Home loads, then it is not noticeably slower than before.
+- [ ] `npm test` passes, with tests for the pure parts (stamping, filtering tombstones, stripping backup fields).
+
+### Out of scope
+- Any network code (T15, T16). Purging old tombstones.
+
+### Notes
+No dependencies; runs in parallel with T13 and T20. Photo store values change from a plain data URL to a record; keep the in-memory `photos` map and the `'photos'` event working.
+
+---
+
+## T15. Add optional sign-in with a 6-digit email code
+
+**Problem:** The app cannot tell whose data it is, so it cannot sync, and there is no way to use my data in a desktop browser.
+**Goal:** A `#/login` screen with the spec 7 layout but a code flow, plus the Account cards in Profile and Settings (spec 7.4). The session survives reloads and offline starts.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given `#/login` on mobile, when it opens, then it is a full-screen page with a back chevron (`aria-label="Back"`) and the title "Sign in", no tab bar, the spec 7.2 value line and an Email field (label above, `type=email`, `autocomplete=email`) with focus on it. On desktop (>= 900 px) it is the centred 400 px card from spec 7.2, with the sidebar hidden and "Back to app".
+- [ ] Given a valid email, when I tap "Send code" (disabled until the email looks valid; Enter submits), then the screen shows "We sent a 6-digit code to a@b.com", a code field (`inputMode="numeric"`, `autocomplete="one-time-code"`), "Sign in" and "Use another email". While waiting, buttons show the loading label with `aria-busy`.
+- [ ] Given a wrong or expired code, an email that is not the owner's account, or no connection, when I submit, then a generic error appears above the button and is announced (`role="alert"`). It never says whether an email exists, and no account is ever created. With no connection: "No connection. You can keep using the app without signing in."
+- [ ] Given a successful sign-in, when it finishes, then I return to the page I came from (or Home).
+- [ ] Given I am signed out, when I open Profile, then the Account card reads "Not signed in" with the spec's dim text and a "Sign in" button. Settings has the same Account card at the top. Every feature still works signed out.
+- [ ] Given I am signed in, when I open the Account card, then I see my email (dim) and "Sign out" (danger). Sign out asks "Sign out? Data stays on this device." and local workouts, routines and photos remain.
+- [ ] Given I am signed in, when I close and reopen the app (also with no network), then I am still signed in and the app opens with no delay or error.
+- [ ] Given the app starts signed out, when it opens, then there is never a redirect to `#/login`.
+- [ ] Given a build without `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`, when the app runs, then `#/login` and the Account cards are hidden and the app works as today. The deploy workflow reads both from the GitHub repository variables.
+- [ ] Given the installed iPhone PWA, when I sign in, then the whole flow happens inside the app (no Safari hand-off).
+
+### Out of scope
+- Google, password, sign-up, magic link. Sync and status (T16, T19).
+
+### Notes
+Depends on T13 and T20. Adds `@supabase/supabase-js` (the only new dependency). Analyst: confirm it does not break the offline app shell, and check bundle size. The publishable key is public by design; RLS (T13) protects the data.
+
+---
+
+## T16. Build the background sync engine
+
+**Problem:** Data entered on one device never reaches the others.
+**Goal:** While signed in, local changes upload and remote changes download in the background, following the sync rule, without blocking the UI or losing local data.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given I am signed in and online, when the app opens, comes back to the foreground, goes back online, or a few seconds after any local write, then a sync runs (only one at a time).
+- [ ] Given dirty rows, when a sync runs, then they are upserted and marked clean only after the server confirms. On failure they stay dirty and retry on the next trigger.
+- [ ] Given rows changed on the server since the last sync (by `server_updated_at`, one cursor per table in `meta`), when a sync pulls, then each is applied with the sync rule (higher `updatedAt` wins, tie = cloud wins). Pulls page through more than 1000 rows.
+- [ ] Given a tombstone that wins, when applied, then the item disappears from every screen on this device.
+- [ ] Given a sync changed local data, when it finishes, then the open screen refreshes (an event like `'photos'`) without losing what I am typing.
+- [ ] Given a workout in progress, when a sync runs, then the `active` store is neither read nor written.
+- [ ] Given no network or an unreachable Supabase, when a sync fails, then the app keeps working, no data is lost, and the state (offline / error, pending count, last success time) is exposed for T19.
+- [ ] Given I am signed out, when the app runs, then no request goes to Supabase.
+- [ ] `npm test` passes, with tests for the pure merge function: higher wins, a tie keeps the cloud copy, a newer tombstone beats an edit, a newer edit beats a tombstone, a row missing on one side is copied.
+
+### Out of scope
+- Realtime / server push. Field-level merge. First sign-in dialog (T17). Photos (T18). Status UI (T19).
+
+### Notes
+Depends on T13, T14 and T15. "Last write wins" uses device clocks; accepted for one user (see product Risks).
+
+---
+
+## T17. Merge the device's data with the account on first sign-in
+
+**Problem:** The owner already has months of data on the iPhone. The first sign-in must neither lose nor duplicate it, and a second device must not wipe it.
+**Goal:** The first sync on each device follows spec 7.3 and the sync rule.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given a device that never synced has data and the account is empty, when I sign in, then everything uploads with no dialog and the status ends at "Synced".
+- [ ] Given the device is empty (only built-in exercises, no photos) and the account has data, when I sign in, then everything downloads with no dialog.
+- [ ] Given both have data, when I sign in, then before anything syncs a modal "Merge your data?" says "This device has N workouts, your account has M. We will combine them; nothing is deleted.", with primary "Merge", secondary "Cancel" and an "Export backup first" link (existing export).
+- [ ] Given "Merge", when the sync finishes, then every row from both sides exists once, same-id rows follow the sync rule, built-in exercises are not duplicated, and the workout count equals the number of distinct workout ids.
+- [ ] Given "Cancel", when tapped, then I am signed out and local data is untouched.
+- [ ] Given the first sync is interrupted (app closed, network lost), when it runs again, then it continues without asking again, and the result equals an uninterrupted run.
+- [ ] Given this device finished its first sync, when I sign out and back in to the same account, then no dialog appears.
+
+### Out of scope
+- Choosing per item which copy to keep. Merging two different accounts.
+
+### Notes
+Depends on T16. Counts reuse `exportData`. The dialog uses the shared `Sheet` (a modal on desktop after T21).
+
+---
+
+## T18. Sync exercise photos through Supabase Storage
+
+**Problem:** My own exercise photos exist only on the device where I took them.
+**Goal:** Photos upload to Storage and appear on my other devices; removing one removes it everywhere.
+**Priority:** P2
+
+### Acceptance criteria
+- [ ] Given I set a photo while signed in, when a sync runs, then the JPEG is uploaded to `photos/<user id>/<exerciseId>.jpg` and the `photos` row points to it.
+- [ ] Given another device, when it syncs, then the photo downloads, is stored locally (works offline afterwards) and shows in every avatar.
+- [ ] Given I remove a photo, when it syncs, then other devices show the bundled image or the initial again, and the Storage object is deleted.
+- [ ] Given two devices set different photos for the same exercise, when both sync, then the sync rule decides and both end with the same photo.
+- [ ] Given an upload fails, when the next sync runs, then it retries; the photo is never lost locally.
+- [ ] Given a JSON backup, when exported, then photos are still included as today.
+
+### Out of scope
+- Sizes other than the existing 800 px / 200 KB. Bundled images (never uploaded).
+
+### Notes
+Depends on T16. At 200 KB max each, the 1 GB Free storage holds about 5,000 photos.
+
+---
+
+## T19. Show sync status in Profile, Settings and the desktop sidebar
+
+**Problem:** Without feedback I cannot trust that the cloud has my latest workout, or know that sync is broken.
+**Goal:** The `SyncStatus` component and its three places from spec section 8, plus the Home notice for a long failure.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given each state (signed out, synced, syncing, offline, error), when shown, then the icon, colour and text match the table in spec 8; colour is never the only signal; "Syncing" only appears if it lasts more than 800 ms.
+- [ ] Given the Account and sync card (Profile and Settings), when signed in, then it shows the status, the last synced time, the pending count ("3 changes waiting") and "Sync now" (disabled while syncing). "Retry" / "Sync now" goes to Syncing and then to Synced or Error.
+- [ ] Given mobile Profile, when shown, then a 44 px round button left of the gear shows only the status icon, with `aria-label="Sync status: <state>"` (dim when signed out), and opens `#/settings`. Nothing is added to the Home or Workout tabs or the workout screen.
+- [ ] Given desktop (>= 900 px), when the sidebar shows, then its footer has the compact status with text, 44 px high, linking to `#/settings` (to `#/login` when signed out).
+- [ ] Given offline, when shown, then it reads "Offline" in a neutral colour (not red) and turns back to "Synced" by itself once online.
+- [ ] Given the last successful sync is more than 24 h old because of errors, or the first sync never completed, when Home opens, then a notice card (same component as backup-due) reads "Your data has not synced since <day>." with "Open sync". Being offline never triggers it.
+- [ ] Given state changes, when read by a screen reader, then the container (`role="status"`, `aria-live="polite"`) announces state changes only, not "Syncing" or time ticks.
+- [ ] Given `prefers-reduced-motion: reduce`, when syncing, then the icon does not spin.
+
+### Out of scope
+- Conflict history or per-item status. Notifications.
+
+### Notes
+Depends on T16 and T20, and goes after T17 (shared files). Covers the sync criteria in spec 10.
+
+---
+
+## T20. Add the responsive desktop layout shell
+
+**Problem:** In a desktop browser the phone layout is stretched across a wide window, with a tab bar at the bottom.
+**Goal:** The breakpoints, sidebar, content column, hover and keyboard rules from spec sections 2, 3, 4 and 6. Phones look exactly as today.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given a window < 900 px wide, when I use any screen, then it looks and behaves exactly as before (pill tab bar, full-screen sheets, mini-bar above the bar). Between 600 and 899 px the content is capped at 640 px and the tab bar at 480 px, both centred.
+- [ ] Given a window >= 900 px, when I open Home, Workout, Profile, Exercises or Settings, then a 232 px sidebar shows the app name and the 3 tabs (active one has `aria-current="page"`), there is no floating tab bar, and content is a centred column <= 720 px.
+- [ ] Given a workout is open and I am on Home at >= 900 px, then the mini-bar is in the sidebar, shows time and exercise count, opens the workout on tap, and the trash asks to confirm.
+- [ ] Given the active workout at >= 900 px, then the sidebar is hidden, the column is <= 720 px, and I can add sets, tick them and delete a set (set-number menu) using only the keyboard.
+- [ ] Given keyboard only, when I press Tab on page load, then the first stop is "Skip to content", which moves focus to `main`; every interactive element shows the 2 px focus ring.
+- [ ] Given a Home workout card, when focused, then Enter or Space opens it (spec 4.1).
+- [ ] Given a mouse at >= 900 px, when I hover cards, rows, tiles and buttons, then they show the spec 6 hover styles; on touch devices no hover style sticks.
+- [ ] Given >= 1280 px, when the Workout tab shows, then routine cards use 2 columns (spec 4.3).
+- [ ] Given 200 % browser zoom on a 1440 px window, when shown, then the mobile layout applies with no horizontal scroll.
+- [ ] Given I resize across 900 px, when the layout switches, then typed input and the open workout are kept.
+
+### Out of scope
+- Sheets as modals (T21). Sync status in the sidebar (T19). Keyboard shortcuts, light theme, new desktop-only screens.
+
+### Notes
+No sync dependency; runs in parallel with T13 and T14. Reuse the existing `nav` element (spec 3).
+
+---
+
+## T21. Show sheets as centred modals on desktop
+
+**Problem:** Full-screen sheets (picker, routine editor, exercise form) fill a whole monitor.
+**Goal:** At >= 900 px, sheets become the modal from spec section 5. Phones are unchanged.
+**Priority:** P2
+
+### Acceptance criteria
+- [ ] Given I open Create / Edit Routine, Add Exercise or New / Edit exercise at >= 900 px, then it is a centred modal (`width: min(560px, 100vw - 48px)`, `max-height: min(720px, 100vh - 48px)`) over an `rgba(0,0,0,.6)` backdrop, with content scrolling inside and the header fixed at the top.
+- [ ] Given a modal, when open, then it has `role="dialog"`, `aria-modal="true"` and `aria-labelledby` = its title; focus moves in, Tab never leaves it, the background is `inert`, and focus returns to the opener on close.
+- [ ] Given Escape or a backdrop click, when the form has no changes, then it closes; with changes, the existing "Discard changes?" confirm appears.
+- [ ] Given kebab menus at >= 900 px, when opened, then they stay inside the window.
+- [ ] Given `prefers-reduced-motion: reduce`, then modals do not animate; otherwise fade + 8 px rise in 150 ms.
+- [ ] Given < 900 px, when a sheet opens, then it is full screen as today.
+
+### Out of scope
+- Changing sheet contents. Resizable dialogs.
+
+### Notes
+Depends on T20 (shared `style.css`). Changes stay in the shared `Sheet` / `Menu` in `ui.tsx`. `<dialog>` vs wrapper is the developer's call (spec 5).
+
+---
+
+## T22. Verify sync, security and responsive layout end to end
+
+**Problem:** Sync bugs and layout gaps only show up across real devices and window sizes.
+**Goal:** One verification pass. Fix small issues; open follow-up tasks for bigger ones.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given the installed iPhone PWA and a desktop browser signed in to the same account, when I finish a workout on the phone, then it appears on desktop after the next sync (open or focus), and a routine edit on desktop reaches the phone.
+- [ ] Given both devices offline, when I edit the same routine on each and reconnect both, then both end with the later edit. A workout deleted on one disappears on the other.
+- [ ] Given airplane mode, when I use every screen (signed in and signed out), then everything works. Signed out, no request goes to Supabase.
+- [ ] Given the publishable key with no session (or another user's session), when I query any table or the photo bucket directly, then I get nothing and cannot write.
+- [ ] Given a backup exported before T14, when imported on a signed-in device, then everything loads and reaches the other device.
+- [ ] Given a workout in progress on the phone, when I open desktop, then it does not appear there.
+- [ ] Given widths 320, 768, 1280 and 1920 px, when I view each screen, then every criterion in spec section 10 passes (except those about password and sign-up, not built), and the T12 accessibility criteria still pass.
+- [ ] Given the keep-alive workflow (T23), when I check its runs, then it has run on schedule since it was merged.
+- [ ] `npm test` and `npm run build` pass. The T12 criterion "no network requests" now reads "no network requests while signed out".
+
+### Out of scope
+- New features. Larger fixes become new tasks.
+
+### Notes
+Depends on T13-T21 and T23.
+
+---
+
+## T23. Keep the Supabase project awake with a scheduled ping
+
+**Problem:** Supabase pauses Free projects after 1 week of inactivity. A week without opening the app (holidays, injury) would pause it, and sync would stop until the owner resumes it in the dashboard. The app itself keeps working locally.
+**Goal:** A GitHub Action makes a small Supabase API request every 3 days, so the project never reaches 7 idle days.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given `.github/workflows/keepalive.yml`, when read, then it runs on a cron every 3 days (e.g. `0 6 */3 * *`) and by hand (`workflow_dispatch`).
+- [ ] Given a run, when it executes, then it makes one GET request to the Supabase REST API (e.g. `<url>/rest/v1/exercises?select=id&limit=1`) with the `apikey` header, reading the URL and key from the repository settings. The key is not printed in the log.
+- [ ] Given the request fails (non-2xx, timeout, missing URL or key), when the run ends, then the job fails (red in Actions, and GitHub emails the owner about the failure).
+- [ ] Given a successful run, when it ends, then the job is green and no user data is returned (RLS with no session returns an empty list).
+- [ ] Given I trigger it by hand from the Actions tab, when it runs, then it behaves the same as a scheduled run.
+
+### Out of scope
+- Paid plan. Any other monitoring.
+
+### Notes
+Depends on T13 (table exists) and the repository variables. The coordinator asked for repository secrets; the URL and publishable key are public by design and the user is already adding them as the variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`, so reuse those (`vars.*`) instead of storing them twice. Switch to secrets if the user prefers. GitHub disables scheduled workflows in public repositories after 60 days with no repository activity (GitHub Docs, "Disabling and enabling a workflow"). If that happens, re-enable it in the Actions tab; T19's "not synced since" notice covers the gap. Analyst: confirm an anon REST request counts as activity for Supabase's pause check.
+
+---
+
 # Polish v2.1 (T34-T36)
 
 Source: `docs/designs/polish-v2.1.md` (spec, decisions recorded there) and

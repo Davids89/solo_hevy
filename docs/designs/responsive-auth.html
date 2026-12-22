@@ -1,0 +1,187 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Responsive + auth mockup</title><style>:root { color-scheme: dark; --bg:#000; --card:#1c1c1e; --card-2:#2c2c2e; --line:#2a2a2c; --fg:#fff; --dim:#8e8e93; --acc:#0a84ff; --acc-text:#409cff; --bad:#ff453a; --ok:#30d158; --thumb-bg:#fff }
+* { box-sizing: border-box }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust:100% }
+main { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(max(16px, env(safe-area-inset-bottom)) + 88px) }
+nav { position:fixed; z-index:40; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px }
+nav a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:52px; justify-content:center; border-radius:999px; font-size:12px; color:var(--dim); text-decoration:none }
+nav a.on { color:var(--acc-text); background:var(--card-2) }
+h1 { font-size:28px; font-weight:700; margin:4px 0 12px }
+h2 { font-size:17px; font-weight:600; margin:0 }
+input::placeholder { color:#a1a1a6; opacity:1 }
+button, select, input { font:inherit; color:inherit; background:var(--card-2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; min-height:44px }
+input { width:100%; min-width:0 }
+button { background:var(--card); font-weight:500 }
+button.pri { background:var(--acc); border-color:var(--acc); font-size:18px; font-weight:700; min-height:48px }
+button.bad { color:var(--bad) }
+.banner { display:block; background:#3a2f0b; color:#ffd; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; font-size:14px; text-decoration:none }
+.banner button { min-height:32px; padding:4px 10px }
+.row { display:flex; align-items:center; gap:8px; padding:10px; margin-bottom:6px; background:var(--card); border-radius:12px; content-visibility:auto; contain-intrinsic-size:auto 60px }
+.row > .grow { flex:1; min-width:0 }
+.dim { color:var(--dim); font-size:14px }
+.err { color:var(--bad) }
+.bar { display:flex; gap:8px; margin:8px 0 }
+.set { display:grid; grid-template-columns: 28px 1fr 1fr 44px 44px; gap:6px; align-items:center; margin:4px 0 }
+.card { background:var(--card); border-radius:12px; padding:10px; margin-bottom:10px }
+.card header { display:flex; align-items:center; gap:6px; margin-bottom:6px }
+.card header h2 { flex:1 }
+.banner ~ main { padding-top: 12px }
+.thumb { width:var(--s,40px); height:var(--s,40px); object-fit:contain; background:var(--thumb-bg); border-radius:50%; flex:none }
+span.thumb { background:#6e6e73; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600 }
+.zoom { position:fixed; inset:0; z-index:60; width:100%; height:100%; object-fit:contain; background:#fff }
+
+:focus-visible { outline:2px solid var(--acc-text); outline-offset:2px }
+button.bad { background:var(--card) }
+button.pri:disabled, .pill:disabled { background:var(--card-2); color:var(--dim); border-color:var(--line) }
+.round { width:44px; padding:0; border-radius:50%; background:var(--card-2); display:inline-flex; align-items:center; justify-content:center; flex:none }
+.pill { border-radius:999px; background:var(--acc); border-color:var(--acc); font-size:18px; font-weight:700; padding:6px 16px }
+.hdr { display:flex; align-items:center; gap:8px; margin:4px 0 12px }
+.hdr > h1 { margin:0; flex:1; min-width:0; overflow-wrap:anywhere }
+.hdr.bar3 > h1 { font-size:17px; text-align:center }
+.stat { display:block; min-width:0 }
+.stat small { display:block; font-size:13px; color:var(--dim) }
+.stat b { font-size:20px; font-weight:600 }
+.empty { text-align:center; padding:32px 16px; color:var(--dim) }
+.empty h2 { color:var(--fg); margin:8px 0 }
+.empty p { margin:0 0 16px }
+.menu { position:relative }
+.menu ul { position:absolute; right:0; top:100%; z-index:5; margin:4px 0 0; padding:4px; list-style:none; min-width:160px; background:var(--card-2); border-radius:12px; border:1px solid var(--line) }
+.menu li button { width:100%; text-align:left; background:none; border:0 }
+.sheet:focus { outline:none }
+.sheet { position:fixed; inset:0; z-index:50; overflow-y:auto; overscroll-behavior:contain; background:var(--bg); padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px) }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: up .2s ease-out }
+  .menu ul { animation: fade .15s ease-out }
+}
+@keyframes up { from { transform:translateY(24px); opacity:0 } }
+@keyframes fade { from { opacity:0 } }
+
+.summary { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:16px }
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.tile { display:flex; flex-direction:column; gap:4px; justify-content:center; min-height:64px; padding:12px 16px; background:var(--card); border-radius:12px; color:var(--fg); font-size:17px; font-weight:600; text-decoration:none }
+.tile small { font-size:13px; font-weight:400 }
+.warn { color:#ff9f0a }
+
+.wtop { position:sticky; top:0; z-index:4; background:var(--bg); margin:calc(-12px - env(safe-area-inset-top)) -16px 8px; padding:calc(env(safe-area-inset-top) + 8px) 16px 8px; border-bottom:1px solid var(--line) }
+.wtop .hdr { margin:0 0 8px }
+.wstats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+.wdur .stat b { color:var(--acc-text) }
+.wacts { display:flex; gap:8px; margin:8px 0 }
+.wacts > * { flex:1 }
+.wacts.col { flex-direction:column }
+.wset { display:grid; grid-template-columns:44px minmax(0,1fr) 46px 46px 44px; gap:4px; align-items:center; padding:2px; border-radius:12px }
+.wset.done { background:linear-gradient(rgba(48,209,88,.15),rgba(48,209,88,.15)), var(--card) }
+.wset.done .wprev { color:#a1a1a6 }
+.wprev { font-size:13px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.swipe { position:relative; margin:4px 0 }
+.swipe:has(.menu ul) { z-index:2 }
+.swipe-in { position:relative; background:var(--card); touch-action:pan-y; border-radius:12px }
+.swipe-in.settle { transition:transform .15s ease-out }
+.swipe-del { position:absolute; right:0; top:0; bottom:0; width:88px; background:var(--bad); border-color:var(--bad); color:#000; font-weight:600 }
+.swipe-del[aria-hidden=true] { visibility:hidden }
+@media (prefers-reduced-motion: reduce) { .swipe-in.settle { transition:none } }
+.wset input { text-align:center; min-width:0; padding-inline:2px }
+.wset input:focus { outline:none; border:2px solid var(--acc) }
+.wset.done input { background:var(--card-2) }
+.whead { font-size:13px; text-align:center }
+.wnum { padding:0; width:44px; height:44px; border:0; color:inherit; background:var(--card-2); border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:600 }
+.wck { padding:0; display:flex; align-items:center; justify-content:center }
+.wset.done .wck { background:var(--ok); border-color:var(--ok); color:#000 }
+.wadd { width:100%; margin-top:6px }
+.wname { color:var(--acc-text); font-size:17px; font-weight:700; min-width:0; overflow-wrap:anywhere }
+.banner ~ main .wtop { margin-top:-12px }
+
+.search { display:flex; align-items:center; gap:8px; background:var(--card); border-radius:12px; padding:0 12px; margin-bottom:8px; color:var(--dim) }
+.search input { background:none; border:0; padding:0 }
+select.full { width:100%; margin-bottom:8px }
+.sec { margin:16px 0 4px }
+.prow { display:flex; align-items:center; gap:12px; font-size:17px; border-bottom:1px solid var(--line); border-radius:0; padding:10px 0; min-height:76px; cursor:pointer; content-visibility:auto; contain-intrinsic-size:auto 76px }
+.prow .grow { flex:1; min-width:0 }
+.prow .dim { display:block }
+
+.wide { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 }
+.sect { margin:16px 0 4px; font-size:20px }
+.sect.dim { font-size:15px; font-weight:500 }
+.rcard header { align-items:flex-start }
+.rcard header h2 { font-size:17px; font-weight:700; overflow-wrap:anywhere; padding-top:10px }
+.rcard .names { margin:4px 0 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+
+.notice { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px }
+.notice span { flex:1 1 100% }
+.notice a { color:var(--acc-text); min-height:44px; display:inline-flex; align-items:center }
+.wcard { content-visibility:auto; contain-intrinsic-size:auto 300px; padding:16px; cursor:pointer }
+.wcard h2 { font-size:20px; font-weight:700; overflow-wrap:anywhere }
+.wcard .stats { display:flex; gap:24px; margin:12px 0 }
+.wcard .ex { display:flex; align-items:center; gap:12px; margin-bottom:10px; min-width:0 }
+.wcard .ex span { min-width:0; overflow-wrap:anywhere }
+button.full { width:100% }
+
+/* Mini-bar for the open workout (T4) */
+main.withbar { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88px + 56px) }
+.minibar { position:fixed; z-index:39; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; align-items:center; background:var(--card); border:1px solid var(--line); border-radius:999px; min-height:48px }
+.minibar.lifted { bottom:calc(max(16px, env(safe-area-inset-bottom)) + 70px) }
+.minibar a { flex:1; min-width:0; display:flex; align-items:center; gap:8px; min-height:48px; padding:0 8px 0 16px; color:var(--fg); text-decoration:none; font-size:15px }
+.minibar .dot { flex:none; width:10px; height:10px; border-radius:50%; background:var(--ok) }
+.minibar .mtime { color:var(--acc-text); font-variant-numeric:tabular-nums }
+.minibar .mdim { color:var(--dim); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.minibar button { flex:none; width:48px; min-height:48px; padding:0; background:none; border:0; color:var(--bad); display:flex; align-items:center; justify-content:center }
+.xrow { content-visibility:visible }
+
+.pill.ghost { background:var(--card); border-color:var(--card); color:var(--acc-text) }
+.rtitle { font-size:24px; font-weight:600; background:none; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:12px 0; margin-bottom:8px; min-height:48px }
+.rtitle:focus { outline:none; border-bottom:2px solid var(--acc) }
+.rset { grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) }
+.menu:has(.wnum) ul { left:0; right:auto }
+.hdr.bar3 { gap:4px }
+.hdr.bar3 .pill { padding:6px 8px }
+
+body{margin:0}
+.lab{font:600 13px system-ui;color:#8e8e93;margin:24px 16px 8px;text-transform:uppercase;letter-spacing:.05em}
+.frames{display:flex;flex-wrap:wrap;gap:24px;padding:0 16px 32px;align-items:flex-start}
+.ph{width:390px;height:700px;border:1px solid var(--line);border-radius:24px;overflow:hidden;position:relative;transform:translateZ(0);background:var(--bg)}
+.ph main{height:100%;overflow:auto;padding:16px 16px 100px}
+.ph nav{position:absolute}.ph .minibar{position:absolute}
+.dk{width:1000px;height:640px;border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative;transform:translateZ(0);background:var(--bg);display:flex}
+.dk aside{width:232px;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:4px;flex:none}
+.dk aside b{font-size:17px;padding:4px 12px 12px}
+.dk aside a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--dim);text-decoration:none;font-size:17px}
+.dk aside a.on{color:var(--acc-text);background:var(--card-2)}
+.dk aside a:hover{background:var(--card);color:var(--fg)}
+.dk aside .foot{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.dk .minibar{position:static;border-radius:12px;flex-wrap:wrap}
+.dk .main{flex:1;overflow:auto;padding:32px 24px}.dk .col{max-width:720px;margin:0 auto}
+.dk .center{min-height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.dk.modal .backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}
+.dlg{width:460px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:16px}
+.sync{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.sync.ok{color:var(--ok)}.sync.err{color:var(--bad)}.sync.busy{color:var(--acc-text)}.sync.off,.sync.out{color:var(--dim)}
+.sync small{color:var(--dim);font-size:13px}
+.sync svg.spin{animation:sp 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.sync svg.spin{animation:none}}
+@keyframes sp{to{transform:rotate(360deg)}}
+label{display:block;font-size:13px;color:var(--dim);margin:12px 0 4px}
+.g{background:#fff;color:#1f1f1f;border-color:#fff;font-weight:600}
+.lnk{color:var(--acc-text);min-height:44px;display:flex;align-items:center}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+</style><body>
+<div class="lab">Sync states (compact status component)</div><div class="frames"><div class="card" style="width:260px"><div class="sync out" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m3 3 18 18"/></svg><span>Not signed in <small></small></span></div></div><div class="card" style="width:260px"><div class="sync ok" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m9 13 2 2 4-4"/></svg><span>Synced <small>2 min ago</small></span></div></div><div class="card" style="width:260px"><div class="sync busy" role="status"><svg class="spin" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 0-14-5M4 12a8 8 0 0 0 14 5"/><path d="M6 3v4h4M18 21v-4h-4"/></svg><span>Syncing... <small></small></span></div></div><div class="card" style="width:260px"><div class="sync off" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 12 4M18 9.5A4 4 0 0 1 17 18H9"/><path d="m3 3 18 18"/></svg><span>Offline <small>3 changes waiting</small></span></div></div><div class="card" style="width:260px"><div class="sync err" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="M12 9v4M12 15.5v.5"/></svg><span>Sync failed <small></small></span></div></div></div>
+<div class="lab">Mobile (unchanged tab bar) - Profile with sync icon, Login</div>
+<div class="frames">
+<div class="ph"><main><div class="hdr"><h1>Profile</h1><button class="round" aria-label="Sync status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m9 13 2 2 4-4"/></svg></button><button class="round" aria-label="Settings">&#9881;</button></div><div class="card summary"><span class="stat"><small>Total workouts</small><b>42</b></span><span class="stat"><small>This week</small><b>3</b></span></div><div class="tiles"><a class="tile" href="#">Exercises</a><a class="tile" href="#">Backup</a></div><div style="height:12px"></div><div class="card"><h2>Account and sync</h2><div class="sync ok" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m9 13 2 2 4-4"/></svg><span>Synced <small>2 min ago</small></span></div><div class="dim">me@example.com</div><div class="bar"><button class="full">Sync now</button><button class="bad full">Sign out</button></div></div></main><div class="minibar lifted"><a href="#"><span class="dot"></span>Workout <span class="mtime">12:04</span><span class="mdim">2 exercises</span></a><button aria-label="Discard">&#128465;</button></div><nav><a href="#"><span>Home</span></a><a href="#"><span>Workout</span></a><a class="on" href="#"><span>Profile</span></a></nav></div>
+<div class="ph"><main><div class="hdr bar3"><button class="round" aria-label="Back">&lsaquo;</button><h1>Sign in</h1><span style="width:44px"></span></div><h1 style="font-size:24px">Sign in</h1><p class="dim">Sign in to back up your data and use it in the browser. The app still works without an account.</p>
+<button class="wide full g">Continue with Google</button><div class="dim" style="text-align:center;margin:12px 0">or</div>
+<label for="e">Email</label><input id="e" type="email" value="me@example.com"><label for="p">Password</label><input id="p" type="password" value="password">
+<p class="err" role="alert" style="margin:12px 0 0">Wrong email or password</p>
+<button class="pri full wide">Sign in</button><a class="lnk" href="#">Forgot password?</a><a class="lnk" href="#">New here? Create an account</a></main></div>
+<div class="ph"><main><div class="hdr"><h1>Profile</h1><button class="round" aria-label="Sync status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m3 3 18 18"/></svg></button><button class="round" aria-label="Settings">&#9881;</button></div><div class="card summary"><span class="stat"><small>Total workouts</small><b>42</b></span><span class="stat"><small>This week</small><b>3</b></span></div><div class="tiles"><a class="tile" href="#">Exercises</a><a class="tile" href="#">Backup</a></div><div style="height:12px"></div><div class="card"><h2>Account and sync</h2><div class="sync out" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m3 3 18 18"/></svg><span>Not signed in <small></small></span></div><div class="dim">Your data is only on this device. Export a backup or sign in to sync.</div><button class="full wide">Sign in</button></div></main><nav><a href="#">Home</a><a href="#">Workout</a><a class="on" href="#">Profile</a></nav></div></div>
+<div class="lab">Desktop &gt;= 900 px - Home with sidebar, mini-bar and sync row</div>
+<div class="frames"><div class="dk"><aside><b>Solo Hevy</b><nav aria-label="Main" style="all:unset;display:contents"><a href="#" class="on" aria-current=page><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/></svg>Home</a><a href="#" class="" ><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/></svg>Workout</a><a href="#" class="" ><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/></svg>Profile</a></nav><div class="foot"><div class="minibar"><a href="#"><span class="dot"></span>Workout <span class="mtime">12:04</span><span class="mdim">2 exercises</span></a><button aria-label="Discard">&#128465;</button></div><a href="#"><div class="sync ok" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m9 13 2 2 4-4"/></svg><span>Synced <small>2 min ago</small></span></div></a></div></aside><div class="main"><div class="col"><h1>Home</h1><div class="card wcard"><h2>Push day</h2><div class="dim">Yesterday</div><div class="stats"><span class="stat"><small>Time</small><b>1h 10min</b></span><span class="stat"><small>Volume</small><b>4.311 kg</b></span><span class="stat"><small>Sets</small><b>14</b></span></div><div class="ex"><span class="thumb" style="--s:56px">B</span><span>4 sets Bench Press</span></div></div><div class="card wcard"><h2>Push day</h2><div class="dim">Yesterday</div><div class="stats"><span class="stat"><small>Time</small><b>1h 10min</b></span><span class="stat"><small>Volume</small><b>4.311 kg</b></span><span class="stat"><small>Sets</small><b>14</b></span></div><div class="ex"><span class="thumb" style="--s:56px">B</span><span>4 sets Bench Press</span></div></div></div></div></div></div>
+<div class="lab">Desktop - Login (sidebar hidden, centred card)</div>
+<div class="frames"><div class="dk"><div class="main" style="padding:0"><div class="center"><b style="font-size:17px">Solo Hevy</b><div class="card" style="width:400px;padding:24px"><h1 style="font-size:24px">Create account</h1><p class="dim">Sign in to back up your data and use it in the browser. The app still works without an account.</p>
+<button class="wide full g">Continue with Google</button><div class="dim" style="text-align:center;margin:12px 0">or</div>
+<label for="e">Email</label><input id="e" type="email" value="me@example.com"><label for="p">Password</label><input id="p" type="password" value="password">
+<p class="err" role="alert" style="margin:12px 0 0">Wrong email or password</p>
+<button class="pri full wide">Create account</button><a class="lnk" href="#">Forgot password?</a><a class="lnk" href="#">Have an account? Sign in</a></div><a class="lnk" href="#">Back to app</a></div></div></div></div>
+<div class="lab">Desktop - Create Routine as centred modal</div>
+<div class="frames"><div class="dk modal"><aside><b>Solo Hevy</b><nav aria-label="Main" style="all:unset;display:contents"><a href="#" class="" ><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/></svg>Home</a><a href="#" class="on" aria-current=page><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/></svg>Workout</a><a href="#" class="" ><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="8"/></svg>Profile</a></nav><div class="foot"><div class="minibar"><a href="#"><span class="dot"></span>Workout <span class="mtime">12:04</span><span class="mdim">2 exercises</span></a><button aria-label="Discard">&#128465;</button></div><a href="#"><div class="sync ok" role="status"><svg class="" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/><path d="m9 13 2 2 4-4"/></svg><span>Synced <small>2 min ago</small></span></div></a></div></aside><div class="main"><div class="col"><h1>Workout</h1><div class="card rcard"><h2>Push day</h2><p class="names dim">Bench Press, Overhead Press</p><button class="pri full">Start Routine</button></div></div></div>
+<div class="backdrop"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="t"><div class="hdr bar3"><button class="pill ghost">Cancel</button><h1 id="t">Create Routine</h1><button class="pill" disabled>Save</button></div><input class="rtitle" placeholder="Routine title" aria-label="Routine title"><div class="empty"><h2>Get started</h2><p>Get started by adding an exercise to your routine.</p><button class="pri">+ Add exercise</button></div></div></div></div></div>
+</body></html>

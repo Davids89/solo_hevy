@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { dbp, loadPhotos, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
-import { fitSize, PHOTO_MAX_BYTES, recentExercises, type Exercise } from './logic.ts'
+import { dbp, delRow, getLive, loadPhotos, putRow, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
+import { fitSize, live, PHOTO_MAX_BYTES, recentExercises, type Exercise } from './logic.ts'
 import { Header, Icon, Menu, PillAction, RoundButton, Sheet } from './ui.tsx'
+import { useSynced } from './sync.ts'
 import { CREDITS } from './credits.ts'
 
 const HAS_IMG = new Set(CREDITS.map((c) => c.id))
@@ -68,8 +69,9 @@ export function Lightbox() {
 
 export function useExercises() {
   const [list, setList] = useState<Exercise[]>([])
-  const reload = () => dbp.then((d) => d.getAll('exercises')).then((l) => setList(l.sort((a, b) => a.name.localeCompare(b.name))))
+  const reload = () => getLive('exercises').then((l) => setList(l.sort((a, b) => a.name.localeCompare(b.name))))
   useEffect(() => void reload(), [])
+  useSynced(reload)
   return [list, reload] as const
 }
 
@@ -84,7 +86,7 @@ function ExerciseForm({ start, isNew, list, onSaved, onCancel, modal }: { start:
     if (!name) return setErr('Name is required')
     if (list.some((e) => e.id !== form.id && e.name.toLowerCase() === name.toLowerCase())) return setErr('An exercise with that name already exists')
     const saved = { ...form, name }
-    await (await dbp).put('exercises', saved)
+    await putRow('exercises', saved)
     onSaved(saved)
   }
   const cancel = () => {
@@ -126,7 +128,7 @@ export function Picker({ onPick, onCancel }: { onPick: (e: Exercise) => void; on
   const [muscle, setMuscle] = useState('')
   const [creating, setCreating] = useState(false)
   useEffect(() => {
-    dbp.then((d) => d.getAllFromIndex('workouts', 'startedAt')).then((w) => setRecentIds(recentExercises(w.reverse(), Infinity)))
+    dbp.then((d) => d.getAllFromIndex('workouts', 'startedAt')).then((w) => setRecentIds(recentExercises(live(w).reverse(), Infinity)))
   }, [])
   const ok = (e: Exercise) => match(e, q) && (!muscle || e.muscle === muscle)
   const all = list.filter(ok)
@@ -185,7 +187,7 @@ export function Exercises() {
       ? `"${e.name}" is used in ${u.routines} routine(s) and ${u.workouts} workout(s). Past workouts keep the name; routines will show "?". Delete anyway?`
       : `Delete "${e.name}"?`
     if (!confirm(warn)) return
-    await (await dbp).delete('exercises', e.id)
+    await delRow('exercises', e.id)
     await setPhoto(e.id)
     reload()
   }

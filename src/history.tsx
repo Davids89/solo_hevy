@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { dbp, getMeta } from './db.ts'
+import { dbp, delRow, getMeta, getRow, putRow } from './db.ts'
 import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, setCount, toNum, volume, type Workout } from './logic.ts'
 import { EmptyState, Header, Menu, RoundButton, StatBlock, selectAll } from './ui.tsx'
+import { useSynced } from './sync.ts'
 import { Thumb } from './exercises.tsx'
+import { SyncNotice } from './login.tsx'
 
 const PAGE = 50
 const open = (id: string) => (location.hash = `#/history/${id}`)
@@ -23,11 +25,10 @@ function List() {
     try {
     const db = await dbp
     const got: Workout[] = []
-    let c = await db.transaction('workouts').store.index('startedAt').openCursor(null, 'prev')
-    if (c && offset) c = await c.advance(offset)
-    while (c && got.length < PAGE) {
+    let seen = 0 // tombstones are skipped, so the offset counts live rows only
+    for (let c = await db.transaction('workouts').store.index('startedAt').openCursor(null, 'prev'); c && got.length < PAGE; c = await c.continue()) {
+      if (c.value.deleted || seen++ < offset) continue
       got.push(c.value)
-      c = await c.continue()
     }
     setRows((r) => (offset ? [...r, ...got] : got))
     setMore(got.length === PAGE)
@@ -37,10 +38,12 @@ function List() {
     }
   }
   useEffect(() => void load(0), [])
+  useSynced(() => void load(0))
 
   return (
     <>
       <Header title="Home" />
+      <SyncNotice />
       {due && (
         <div class="card notice">
           <span>No backup in the last 7 days.</span>
@@ -79,7 +82,7 @@ function Detail({ id }: { id: string }) {
   // Raw strings while editing; written on Save.
   const [edit, setEdit] = useState<{ kg: string; reps: string }[][]>([])
   useEffect(() => {
-    dbp.then((d) => d.get('workouts', id)).then((x) => {
+    getRow('workouts', id).then((x) => {
       if (!x) return void (location.hash = '#/history')
       setW(x)
       setEdit(x.exercises.map((e) => e.sets.map((s) => ({ kg: String(s.kg), reps: String(s.reps) }))))
@@ -92,12 +95,12 @@ function Detail({ id }: { id: string }) {
       ...w!,
       exercises: w!.exercises.map((e, i) => ({ ...e, sets: e.sets.map((_, k) => ({ kg: toNum(edit[i][k].kg) ?? 0, reps: toNum(edit[i][k].reps) ?? 0 })) })),
     }
-    await (await dbp).put('workouts', n)
+    await putRow('workouts', n)
     setW(n)
   }
   async function del() {
     if (!confirm('Delete this workout?')) return
-    await (await dbp).delete('workouts', id)
+    await delRow('workouts', id)
     location.hash = '#/history'
   }
   const upd = (i: number, k: number, p: Partial<{ kg: string; reps: string }>) =>

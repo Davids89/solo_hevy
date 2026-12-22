@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { clearActive, dbp, finishActive, getActive, saveActive, uid } from './db.ts'
+import { clearActive, dbp, finishActive, getLive, getActive, saveActive, uid } from './db.ts'
 import { buildActive, cleanNum, collectLast, finishWorkout, fmtKg, fmtLive, setCount, volume, type Active, type Routine, type Workout as W } from './logic.ts'
 import { Picker, Thumb } from './exercises.tsx'
 import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, StatBlock, SwipeRow, selectAll } from './ui.tsx'
@@ -9,7 +9,7 @@ async function loadLast(ids: string[]) {
   const db = await dbp
   // newest-first cursor over the startedAt index
   const iter = (async function* () {
-    for await (const c of db.transaction('workouts').store.index('startedAt').iterate(null, 'prev')) yield c.value as W
+    for await (const c of db.transaction('workouts').store.index('startedAt').iterate(null, 'prev')) if (!c.value.deleted) yield c.value as W
   })()
   return collectLast(iter, ids)
 }
@@ -18,7 +18,7 @@ async function loadLast(ids: string[]) {
 export async function startWorkout(routine?: Routine) {
   if (!(await getActive())) {
     const db = await dbp
-    const names = new Map((await db.getAll('exercises')).map((e) => [e.id, e.name]))
+    const names = new Map((await getLive('exercises')).map((e) => [e.id, e.name]))
     const last = await loadLast(routine?.items.map((i) => i.exerciseId) ?? [])
     await saveActive(buildActive(routine, names, last, Date.now(), uid()))
   }

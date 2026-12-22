@@ -16,6 +16,13 @@ const PATHS = {
   check: 'M5 12l5 5 9-10',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   clipboard: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6',
+  // sync status (T19)
+  cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z',
+  'cloud-check': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18zM9 13l2 2 4-4',
+  'cloud-slash': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18zM3 3l18 18',
+  'cloud-off': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 12 4M18 9.5A4 4 0 0 1 17 18H9M3 3l18 18',
+  'cloud-alert': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18zM12 9v4M12 15.5v.5',
+  sync: 'M20 12a8 8 0 0 0-14-5M4 12a8 8 0 0 0 14 5M6 3v4h4M18 21v-4h-4',
 }
 export type IconName = keyof typeof PATHS
 

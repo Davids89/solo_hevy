@@ -1,7 +1,7 @@
 // Pure logic (no DOM, no IndexedDB) so it can be tested with `node --test`.
-export type Exercise = { id: string; name: string; muscle: string; builtin: boolean }
+export type Exercise = { id: string; name: string; muscle: string; builtin: boolean } & Sync
 export type RoutineItem = { exerciseId: string; sets: { reps?: number; kg?: number }[] }
-export type Routine = { id: string; name: string; order: number; items: RoutineItem[] }
+export type Routine = { id: string; name: string; order: number; items: RoutineItem[] } & Sync
 export type WSet = { reps: number; kg: number }
 export type WExercise = { exerciseId: string; name: string; sets: WSet[] }
 export type Workout = {
@@ -12,7 +12,7 @@ export type Workout = {
   routineId?: string
   exercises: WExercise[]
   importKey?: string
-}
+} & Sync
 // Active workout keeps raw strings so typing "12." or "" works; converted on finish.
 export type ASet = { reps: string; kg: string; done: boolean }
 export type Active = {
@@ -23,7 +23,35 @@ export type Active = {
   exercises: { exerciseId: string; name: string; sets: ASet[] }[]
 }
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 2 // backup file format (the IndexedDB version is separate, in db.ts)
+
+// Sync fields kept on exercises, routines, workouts and photo records (see T14). Optional in the types
+// so code that builds rows does not have to set them; db.ts stamps them on every write.
+export type Sync = { updatedAt?: number; deleted?: boolean; dirty?: boolean }
+const SYNC_KEYS = ['updatedAt', 'deleted', 'dirty'] as const
+/** Row ready to save: client time, not deleted, to upload. */
+export const stamp = <T extends object>(row: T, now: number): T & Required<Sync> => ({ ...row, updatedAt: now, deleted: false, dirty: true })
+/** Deleted row kept as a tombstone so the delete can reach other devices. */
+export const tombstone = <T extends object>(row: T, now: number): T & Required<Sync> => ({ ...row, updatedAt: now, deleted: true, dirty: true })
+/** Rows a screen may show. */
+export const live = <T extends Sync>(rows: T[]): T[] => rows.filter((r) => !r.deleted)
+/** Row as written in a backup: no sync fields. */
+export function stripSync<T extends Sync>(row: T): Omit<T, keyof Sync> {
+  const r: any = { ...row }
+  for (const k of SYNC_KEYS) delete r[k]
+  return r
+}
+/** Sync rule for one id: the strictly higher updatedAt wins, a tie keeps the cloud copy, a row missing on one side is copied. */
+export function merge<T extends Sync>(local: T | undefined, cloud: T | undefined): { row: T | undefined; from: 'local' | 'cloud' } {
+  if (!local || (cloud && (cloud.updatedAt ?? 0) >= (local.updatedAt ?? 0))) return { row: cloud, from: 'cloud' }
+  return { row: local, from: 'local' }
+}
+/** What a pulled photo row means for the local copy: the sync rule, plus 'same' (this version is already here, don't download it again). */
+export function photoPull(local: Sync | undefined, cloud: { updatedAt: number; deleted: boolean }): 'keep' | 'same' | 'delete' | 'download' {
+  if (merge(local, cloud).from === 'local') return 'keep'
+  if (local && !local.dirty && (local.updatedAt ?? 0) === cloud.updatedAt && !!local.deleted === cloud.deleted) return 'same'
+  return cloud.deleted ? 'delete' : 'download'
+}
 export type Photo = { exerciseId: string; dataUrl: string }
 export const PHOTO_MAX_PX = 800
 export const PHOTO_MAX_BYTES = 200_000
@@ -219,4 +247,34 @@ export function weekSummary(workouts: Workout[], now: number) {
     volume: week.reduce((a, w) => a + volume(w), 0),
     total: workouts.length,
   }
+}
+
+/** Loose email check for enabling "Send code" (the server is the real validator). */
+export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+
+/** Keeps digits only, max 6 (the code field accepts pasted "123 456"). */
+export const cleanCode = (s: string) => s.replace(/\D/g, '').slice(0, 6)
+
+/** Generic sign-in error: never says whether an email exists. */
+export function authError(e: { name?: string; status?: number } | null | undefined, online: boolean): string {
+  if (!online || e?.name === 'AuthRetryableFetchError' || e?.status === 0 || e instanceof TypeError)
+    return 'No connection. You can keep using the app without signing in.'
+  return 'That did not work. Check the email and code, or try again in a minute.'
+}
+
+/** Readable text for any thrown or returned error (Supabase errors are not always Error objects; never "{}"). */
+export function errText(e: any): string {
+  if (typeof e === 'string') return e || 'Unknown error'
+  const m = [e?.message, e?.error_description, e?.msg, e?.error].find((x) => typeof x === 'string' && x && x !== '{}')
+  const code = e?.statusCode ?? e?.code ?? e?.status
+  if (m) return code && !m.includes(String(code)) ? `${m} (${code})` : m
+  return code ? `Error ${code}` : 'Unknown error'
+}
+
+/** Storage "object not found": answered as 400 with statusCode "404", or as a plain 404. */
+export const isNotFound = (e: any) => e?.status === 404 || String(e?.statusCode) === '404' || /not.?found/i.test(e?.message ?? '')
+
+/** Home notice (T19): sync keeps failing and the last success is over 24 h old, or the first sync never completed. Offline never counts. */
+export function syncOverdue(status: string, lastOk: number | undefined, now: number): boolean {
+  return status === 'error' && (lastOk === undefined || now - lastOk > 864e5)
 }
