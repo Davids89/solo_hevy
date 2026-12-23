@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'preact/hooks'
-import { clearActive, dbp, finishActive, getLive, getActive, saveActive, uid } from './db.ts'
-import { buildActive, cleanNum, collectLast, finishWorkout, fmtKg, fmtLive, setCount, volume, type Active, type Routine, type Workout as W } from './logic.ts'
-import { Picker, Thumb } from './exercises.tsx'
-import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, StatBlock, SwipeRow, selectAll } from './ui.tsx'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { clearActive, dbp, finishActive, getLive, getActive, getRow, putRow, saveActive, uid } from './db.ts'
+import { buildActive, cleanNum, collectLast, finishWorkout, fmtDuration, fmtKg, fmtLive, routineChanges, setCount, unticked, updateRoutine, volume, type Active, type Routine, type Workout as W } from './logic.ts'
+import { ExerciseHistory, NameLink, Picker, Thumb } from './exercises.tsx'
+import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, Sheet, StatBlock, SwipeRow, selectAll } from './ui.tsx'
 
 /** Sets of the most recent finished workout per exercise id. */
-async function loadLast(ids: string[]) {
+export async function loadLast(ids: string[]) {
   const db = await dbp
   // newest-first cursor over the startedAt index
   const iter = (async function* () {
@@ -25,10 +25,74 @@ export async function startWorkout(routine?: Routine) {
   location.hash = '#/workout'
 }
 
+// How the last Finish ended, for the message on the saved workout. In memory and read once, so it is gone after leaving or reloading.
+type Finished = 'saved' | 'updated' | 'failed'
+let finished: { id: string; how: Finished } | undefined
+export function takeFinished(id: string): Finished | undefined {
+  const how = finished?.id === id ? finished.how : undefined
+  finished = undefined
+  return how
+}
+
+/** The routine of the workout as it is now, and what the workout changed in it (empty = no offer). */
+async function readChanges(a: Active) {
+  const [routine, ex] = await Promise.all([getRow('routines', a.routineId!), getLive('exercises')])
+  const names = new Map(ex.map((e) => [e.id, e.name]))
+  return { routine, names, changes: routineChanges(a, routine, names) }
+}
+
+const NO_SETS = 'Tick at least one set as done, or discard the workout.'
+const SAVE_ERR = 'Could not save. Your workout is still open, try again.'
+
+/** The one confirmation of Finish: what will not be saved and the offer to update the routine. */
+function FinishSheet({ a, now, changes, saving, err, onSave, onBack }: { a: Active; now: number; changes: string[]; saving: boolean; err: string; onSave: (update: boolean) => void; onBack: () => void }) {
+  const lost = unticked(a)
+  const n = lost.reduce((s, e) => s + e.n, 0)
+  return (
+    <Sheet label="Finish workout" onClose={saving ? undefined : onBack}>
+      <Header title="Finish workout" left={<button class="pill ghost" disabled={saving} onClick={onBack}>Back</button>} right={<span class="sp" />} />
+      <div class="card fstats">
+        <StatBlock label="Time" value={fmtDuration(now - a.startedAt)} />
+        <StatBlock label="Volume" value={fmtKg(volume(a))} />
+        <StatBlock label="Sets" value={setCount(a)} />
+      </div>
+      {n > 0 && (
+        <>
+          <h2 class="fh warn">{n} {n === 1 ? 'set' : 'sets'} not ticked</h2>
+          <div class="dim">Only ticked sets are saved.</div>
+          {lost.map((e, i) => (
+            <div class="list-row" key={i}>
+              <Thumb id={e.exerciseId} name={e.name} />
+              <span class="grow">{e.name}<span class="dim">{e.text}</span></span>
+            </div>
+          ))}
+        </>
+      )}
+      {changes.length > 0 && (
+        <>
+          <h2 class="fh">Routine changes</h2>
+          <ul class="chg">{changes.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          {n > 0 && <div class="dim">Sets you did not tick stay in the routine.</div>}
+        </>
+      )}
+      <div class="finact">
+        {err && <div class="err" role="alert">{err}</div>}
+        <button class="pri full" disabled={saving} onClick={() => onSave(changes.length > 0)}>{changes.length ? 'Finish and update routine' : 'Finish workout'}</button>
+        {changes.length > 0 && <button class="ghost full" disabled={saving} onClick={() => onSave(false)}>Finish without updating</button>}
+      </div>
+    </Sheet>
+  )
+}
+
 export function Workout() {
   const [a, setA] = useState<Active>()
   const [picking, setPicking] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [hist, setHist] = useState<{ id: string; name: string }>()
+  const [msg, setMsg] = useState({ text: '', n: 0 }) // n re-mounts the alert, so it is announced again
+  const [changes, setChanges] = useState<string[]>() // set = the Finish sheet is open
+  const [saving, setSaving] = useState(false)
+  const busy = useRef(false) // a second tap can land before `saving` renders
+  const live = useRef<Active | undefined>(undefined) // the workout on screen while Finish reads the routine; undefined = discarded or left
   const [last, setLast] = useState(new Map<string, { kg: number; reps: number }[]>())
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -38,6 +102,7 @@ export function Workout() {
   useEffect(() => {
     getActive().then((x) => (x ? setA(x) : void (location.hash = '#/history')))
   }, [])
+  useEffect(() => () => void (live.current = undefined), [])
   const idKey = a?.exercises.map((e) => e.exerciseId).join()
   useEffect(() => {
     if (idKey) loadLast(idKey.split(',')).then(setLast)
@@ -47,6 +112,7 @@ export function Workout() {
   // Every edit goes straight to IndexedDB (no debounce, iOS may kill the app silently).
   const edit = (f: (a: Active) => Active) => {
     const n = f(a)
+    live.current = n
     setA(n)
     saveActive(n)
   }
@@ -55,14 +121,54 @@ export function Workout() {
   const setSet = (i: number, k: number, p: Partial<Active['exercises'][0]['sets'][0]>) =>
     setEx(i, (e) => ({ ...e, sets: e.sets.map((s, m) => (m === k ? { ...s, ...p } : s)) }))
 
+  const say = (text: string) => setMsg((m) => ({ text, n: m.n + 1 }))
+
   async function finish() {
-    const w = finishWorkout(a!, Date.now())
-    if (!w.exercises.length) return setMsg('Tick at least one set as done, or discard the workout.')
-    await finishActive(w)
-    location.hash = '#/history'
+    if (busy.current) return
+    if (!setCount(a!)) return say(NO_SETS)
+    say('')
+    busy.current = true
+    live.current = a
+    // no offer if the routine cannot be read: finishing is never blocked
+    const r = a!.routineId ? await readChanges(a!).catch(() => undefined) : undefined
+    busy.current = false
+    // it may have been edited, discarded or minimised during the read
+    const w = live.current
+    if (!w) return
+    if (!setCount(w)) return say(NO_SETS)
+    const c = r ? routineChanges(w, r.routine, r.names) : []
+    if (c.length || unticked(w).length) return setChanges(c)
+    await save(false, w)
+  }
+  async function save(update: boolean, w = a!) {
+    if (busy.current) return
+    busy.current = true
+    setSaving(true)
+    say('')
+    try {
+      await finishActive(finishWorkout(w, Date.now()))
+    } catch {
+      busy.current = false
+      setSaving(false)
+      return say(SAVE_ERR)
+    }
+    let how: Finished = 'saved'
+    if (update) {
+      try {
+        // read again: it may have been deleted or edited (sync) while the sheet was open
+        const { routine, names, changes } = await readChanges(w)
+        if (changes.length) await putRow('routines', updateRoutine(routine!, w, names))
+        how = changes.length ? 'updated' : 'failed'
+      } catch {
+        how = 'failed'
+      }
+    }
+    finished = { id: w.id, how }
+    location.hash = `#/history/${w.id}`
   }
   async function discard() {
     if (!confirm('Discard this workout? Nothing will be saved.')) return
+    live.current = undefined
     await clearActive()
     location.hash = '#/history'
   }
@@ -83,8 +189,8 @@ export function Workout() {
           <StatBlock label="Volume" value={fmtKg(volume(a))} />
           <StatBlock label="Sets" value={setCount(a)} />
         </div>
+        {msg.text && !changes && <div class="err werr" role="alert" key={msg.n}>{msg.text}</div>}
       </div>
-      {msg && <div class="err">{msg}</div>}
       {a.exercises.length === 0 && !picking && (
         <>
           <EmptyState title="Get started" text="Add an exercise to start your workout" />
@@ -95,7 +201,7 @@ export function Workout() {
         <div class="card" key={i}>
           <header>
             <Thumb id={e.exerciseId} name={e.name} />
-            <h2 class="wname">{e.name}</h2>
+            <h2 class="wname"><NameLink name={e.name} onClick={() => setHist({ id: e.exerciseId, name: e.name })} /></h2>
             <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) })), danger: true }]} />
           </header>
           <div class="wset whead dim"><span>SET</span><span>PREVIOUS</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span></div>
@@ -107,7 +213,7 @@ export function Workout() {
                 <span class="wprev dim">{p ? `${p.kg} kg x ${p.reps}` : '-'}</span>
                 <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" onFocus={selectAll} value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
                 <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" onFocus={selectAll} value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
-                <button class="wck" aria-label={`Set ${k + 1} done`} aria-pressed={s.done} onClick={() => setSet(i, k, { done: !s.done })}><Icon name="check" /></button>
+                <button class="wck" aria-label={`Set ${k + 1} done`} aria-pressed={s.done} onClick={() => { setSet(i, k, { done: !s.done }); if (!s.done) say('') }}><Icon name="check" /></button>
               </SwipeRow>
             )
           })}
@@ -127,6 +233,8 @@ export function Workout() {
           }}
         />
       )}
+      {hist && <ExerciseHistory {...hist} onClose={() => setHist(undefined)} />}
+      {changes && <FinishSheet a={a} now={now} changes={changes} saving={saving} err={msg.text} onSave={save} onBack={() => { setChanges(undefined); say('') }} />}
     </>
   )
 }

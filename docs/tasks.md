@@ -1214,3 +1214,181 @@ white, and a scrolled sheet jumps to its top while closing.
 Depends on T35. `main` keyed by page so it re-mounts on route change (`main.tsx`); ghost
 `scrollTop` copy in `ui.tsx`. Re-mounting `main` must not lose in-progress input (local state
 held by the screens; verify the workout draft survives a tab switch).
+
+---
+
+# Finish, routines and exercise history (T37-T39)
+
+Source: `docs/designs/finish-routine-history-spec.md` ("the spec" below; section numbers refer to
+it) and its mockup `docs/designs/finish-routine-history.html`. Texts, states, layout and
+accessibility are defined there and are not repeated here.
+Status: design approved by the user (2026-12-22). T37-T39 implemented on `feature/sync` (2026-12-22) and
+verified by the tester (2026-12-23). Still not verified: real Supabase sync, real iPhone / Safari /
+installed PWA, and screen reader output.
+
+## Mapping and order
+
+| Task | Spec sections | Files | Depends on |
+|---|---|---|---|
+| T37 | 2.1, 2.2, 2.3 | `logic.ts`, `logic.test.ts`, `workout.tsx`, `routines.tsx`, `style.css` | - |
+| T38 | 1, 2.4 | `logic.ts`, `logic.test.ts`, `workout.tsx`, `history.tsx`, `style.css` | T37 |
+| T39 | 3 | `exercises.tsx`, `workout.tsx`, `routines.tsx`, `history.tsx`, `logic.ts`, `logic.test.ts`, `style.css` | T38 (merge order only) |
+
+- One developer, in order: all three edit `workout.tsx` and `style.css`.
+- **Release T37 and T38 together.** With T37 alone, a set added during a workout is no longer there
+  next time, and there is no "update routine" to keep it.
+
+## Shared acceptance criteria for T37-T39
+- [ ] The spec section "Layout, interaction, accessibility" holds for everything the task adds, at
+  320, 390 and 1280 px, by keyboard, and with `prefers-reduced-motion: reduce`.
+- [ ] The screens match the mockup, and every state the spec lists for the task's sections exists.
+- [ ] Given signed out and offline, then everything in the task works the same.
+- [ ] No new dependency, route, token, IndexedDB version or backup `schemaVersion`; a backup exported
+  before the change still imports.
+- [ ] `npm test` and `npm run build` pass.
+
+---
+
+## T37. Start routines with the routine's number of sets
+
+**Problem:** Once an exercise has history, editing its sets, kg or reps in the routine does nothing:
+the next workout copies the last session instead.
+**Goal:** The routine decides how many sets start, the last session gives kg and reps, and the editor
+says so.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given each row of the table in spec 2.1, when I start the routine, then the sets, kg and reps are
+  the ones listed. Unit tests cover: same count, more sets, fewer sets, no history, 0 sets, deleted
+  exercise.
+- [ ] Given a routine with 4 sets and a last session with 3, when it starts, then the 4th set has the
+  3rd's kg / reps and PREVIOUS shows `-` for it.
+- [ ] Given a workout in progress, when I edit its routine, or the app updates to this version, then
+  that workout keeps its exercises, sets, values and ticks.
+- [ ] Given a workout started from a routine, then the active workout stores `base` (spec 2.4) with the
+  exercises and set counts it started with; an empty workout has none; `base` is never in the finished
+  workout, the backup or the synced data (unit test on `finishWorkout`).
+- [ ] Given the editor and an exercise with history, then KG and REPS are read-only text with the note
+  (spec 2.3), and they show exactly what a workout started now would prefill, also after adding or
+  deleting a set.
+- [ ] Given an exercise without history, then KG and REPS are inputs, with no note.
+- [ ] Given I open and save a routine whose exercises have history, then its stored kg / reps targets
+  are unchanged; sets I added are stored blank.
+- [ ] Given I only open the editor and history finishes loading, when I tap Cancel, then there is no
+  "Discard changes?" question.
+- [ ] Given I add an exercise with the picker, then it becomes read-only or inputs according to its own
+  history, and the other cards do not go blank while it loads.
+
+### Out of scope
+- Updating the routine on finish (T38). Changes to PREVIOUS, "+ Add Set", empty workouts or exercises
+  added mid-workout. Any migration of existing routines.
+
+### Notes
+- Defaults for gaps in the spec: if the history cannot be read, the editor shows inputs as today; the
+  editor does not refresh on sync (as today); an exercise listed twice in a routine uses the same last
+  sets for both (as today).
+- The test "last-time prefill beats routine targets" in `logic.test.ts` asserts the old rule (routine
+  2 sets, last 1, starts 1). It must now expect 2 sets.
+- One-off effect after the update: a routine whose set count is out of date starts with that count.
+  This is the approved rule.
+
+---
+
+## T38. Finish a workout with one confirmation and offer to update the routine
+
+**Problem:** Finish drops unticked sets without a warning, its error can be off screen, it leaves you
+on Home with no confirmation, and changes made during the workout never reach the routine.
+**Goal:** At most one sheet that says what will not be saved and offers to update the routine, then the
+saved workout.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given no ticked set and the page scrolled to the end, when I tap Finish, then the error shows
+  under the stats, is announced on every tap, nothing is saved and no sheet opens, even if the routine
+  changed. Ticking a set removes it.
+- [ ] Given at least one ticked set, no unticked set with kg or reps, and no routine offer, when I tap
+  Finish, then it saves with no sheet; blank unticked sets are dropped.
+- [ ] Given unticked sets with kg or reps, when I tap Finish, then the sheet lists them (spec 1.3), and
+  Back, Escape or a backdrop click leave the workout exactly as it was.
+- [ ] Given a routine workout where I added or removed an exercise or a set, when I tap Finish, then the
+  same sheet lists each change and shows "Finish and update routine" and "Finish without updating"; no
+  other dialog follows.
+- [ ] Given any of these, then there is no routine offer: only kg / reps changed; only unticked sets; a
+  change that was undone; the routine was deleted, or its exercises or set counts changed, since the
+  start (here or by sync); an empty workout; a workout with no `base`.
+- [ ] Given "Finish and update routine", then the routine keeps its id, name and position, and has every
+  exercise and set of the workout, ticked or not, with their kg / reps; the next start uses the new
+  number of sets. When signed in, the change reaches the other device after a sync.
+- [ ] Given "Finish without updating", then the routine row is unchanged.
+- [ ] Given a double tap on any finish button, then exactly one workout is saved.
+- [ ] Given saving the workout fails, then the workout stays open with its data and I see "Could not
+  save. Your workout is still open, try again.": in the sheet, or under the stats when there was no
+  sheet.
+- [ ] Given the workout is saved but the routine write fails, then I land on the workout with the
+  warning of spec 1.4, and the workout is in the history once.
+- [ ] Given a successful finish, then I land on that workout's detail with the right message (spec 1.4);
+  it is gone after leaving and coming back, or reloading. Back goes to Home.
+- [ ] Unit tests cover the shape comparison: no change, set added / removed, exercise added / removed,
+  removed and added again, repeated exercise, routine edited since the start, exercise deleted from the
+  library, no `base`.
+
+### Out of scope
+- Changing Discard and its `confirm()`. Offering to update only kg / reps. Creating a routine from an
+  empty workout. Choosing which changes to apply. Syncing the active workout.
+
+### Notes
+Defaults for gaps in the spec:
+- **Row counts add up to the heading.** Both count unticked sets with data. An exercise with no ticked
+  set and only one such set reads "1 set not saved. The exercise will not be in this workout."
+  "All 3 sets..." is used only when all its sets have data; if some are blank, use "3 sets not
+  saved. ...". An exercise with only blank sets is not listed.
+- **Singular:** "Added: X (1 set)", "X: 2 to 1 set". An exercise left with 0 sets stays in the routine
+  with 0 sets.
+- **Order only:** removing and adding the same exercise back with the same number of sets is not a
+  change. If something else changed, the update writes the workout's order.
+- **Checked twice:** the routine is read again when I confirm. If it was deleted or its shape no longer
+  matches `base`, do not overwrite it: save the workout and show the "could not be updated" warning.
+- If the routine cannot be read when I tap Finish, there is no offer; finishing is never blocked.
+- **Deleted exercises:** items of the routine whose exercise no longer exists in the library (shown as
+  "?") are dropped by the update.
+- **Duration:** the workout ends when I press the final button, not when the sheet opens.
+
+---
+
+## T39. Show each exercise's history in a sheet
+
+**Problem:** To see what you lifted in an exercise beyond the last time, you have to open past workouts
+one by one.
+**Goal:** Tap an exercise's name to see its past sets as text, without leaving the screen you are on.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given each of the four places in spec 3.1, when I tap the exercise name (or "History" in the
+  Exercises menu), then the sheet opens with that exercise's sets; picker rows still pick, and the
+  thumbnail still opens the photo.
+- [ ] Given finished workouts with the exercise, then they are listed newest first, one card each, with
+  date, title and sets as in spec 3.2; deleted workouts and the one in progress are not listed.
+- [ ] Given an exercise twice in one workout, then there is one card with all its sets and it counts as
+  one workout.
+- [ ] Given more than 20 workouts, then 20 show, "Load more" adds the next 20 and disappears at the end;
+  the count at the top is always the total.
+- [ ] Given a workout in progress, a routine with unsaved changes, or a workout detail with unsaved kg /
+  reps, when I open and close the history (Close, Escape, backdrop), then the edits and scroll position
+  are the same and focus returns to the name. Escape closes only the history, not the routine editor.
+- [ ] Given an exercise never done, or a failed read, then the empty state or the error of spec 3.2
+  shows.
+- [ ] Given a renamed exercise, then workouts saved under the old name are listed too.
+- [ ] Given an exercise deleted from the library, then from a workout detail its history opens with the
+  saved name and no muscle; in the routine editor the "?" is plain text, not a button.
+- [ ] Unit tests cover grouping by workout, order, repeated exercise and the date label (today,
+  yesterday, this year, another year).
+
+### Out of scope
+- Charts, records, estimated maximums, totals per exercise. Editing or opening a workout from the
+  sheet. Search or filters. An entry point in the picker or on Home cards.
+
+### Notes
+- Defaults for gaps in the spec: the list does not refresh while open if a sync brings changes (close
+  and open again); the comma in "Sun, 20 Dec" is whatever the browser's `en-GB` format gives.
+- Put `ExerciseHistory` in `exercises.tsx`, which the other screens already import, to avoid new import
+  cycles. Reading all workouts once is fine (the picker already does it).

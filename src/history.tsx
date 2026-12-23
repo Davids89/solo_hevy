@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, delRow, getMeta, getRow, putRow } from './db.ts'
 import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, setCount, toNum, volume, type Workout } from './logic.ts'
-import { EmptyState, Header, Menu, RoundButton, StatBlock, selectAll } from './ui.tsx'
+import { EmptyState, Header, Icon, Menu, RoundButton, StatBlock, selectAll } from './ui.tsx'
 import { useSynced } from './sync.ts'
-import { Thumb } from './exercises.tsx'
+import { ExerciseHistory, NameLink, Thumb } from './exercises.tsx'
+import { takeFinished } from './workout.tsx'
 import { SyncNotice } from './login.tsx'
 
 const PAGE = 50
@@ -77,7 +78,15 @@ function List() {
   )
 }
 
+const SAVED = {
+  saved: 'Workout saved',
+  updated: 'Workout saved and routine updated',
+  failed: 'Workout saved. The routine could not be updated.',
+}
+
 function Detail({ id }: { id: string }) {
+  const [saved] = useState(() => takeFinished(id)) // only on arrival from Finish
+  const [hist, setHist] = useState<{ id: string; name: string }>()
   const [w, setW] = useState<Workout>()
   // Raw strings while editing; written on Save.
   const [edit, setEdit] = useState<{ kg: string; reps: string }[][]>([])
@@ -113,10 +122,11 @@ function Detail({ id }: { id: string }) {
         left={<RoundButton label="Back" icon="chevron-left" onClick={() => (location.hash = '#/history')} />}
         right={<Menu items={[{ label: 'Delete', onClick: del, danger: true }]} />}
       />
+      {saved && <div class={'savedmsg' + (saved === 'failed' ? ' warn' : '')} role="status"><Icon name="check" size={20} /><span>{SAVED[saved]}</span></div>}
       <p class="dim">{new Date(w.startedAt).toLocaleString()} · {fmtDuration(w.endedAt - w.startedAt)}</p>
       {w.exercises.map((e, i) => (
         <div class="card" key={i}>
-          <header><Thumb id={e.exerciseId} name={e.name} size={44} /><h2>{e.name}</h2></header>
+          <header><Thumb id={e.exerciseId} name={e.name} size={44} /><h2 class="wname"><NameLink name={e.name} onClick={() => setHist({ id: e.exerciseId, name: e.name })} /></h2></header>
           {e.sets.map((_, k) => (
             <div class="wset rset" key={k}>
               <span class="dim wn">{k + 1}</span>
@@ -129,6 +139,7 @@ function Detail({ id }: { id: string }) {
       <div class="bar">
         <button class="pri" onClick={save}>Save changes</button>
       </div>
+      {hist && <ExerciseHistory {...hist} onClose={() => setHist(undefined)} />}
     </>
   )
 }

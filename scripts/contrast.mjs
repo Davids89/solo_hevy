@@ -40,6 +40,7 @@ const pairs = [
   [c('bad-text'), c('surface'), 4.5, 'bad-text / surface'],
   [c('bad-text'), c('surface-2'), 4.5, 'bad-text / surface-2'],
   [c('warn'), c('surface'), 4.5, 'warn / surface'],
+  [c('warn'), c('bg'), 4.5, 'warn / bg'],
   [c('warn-fg'), c('warn-bg'), 4.5, 'warn-fg / warn-bg'],
   [c('fg'), c('avatar'), 4.5, 'fg / avatar'],
   [c('bg'), c('ok'), 4.5, 'check glyph / ok'],

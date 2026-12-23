@@ -21,6 +21,7 @@ export type Active = {
   title: string
   routineId?: string
   exercises: { exerciseId: string; name: string; sets: ASet[] }[]
+  base?: [exerciseId: string, sets: number][] // what a routine workout started with (T37); missing in older ones
 }
 
 export const SCHEMA_VERSION = 2 // backup file format (the IndexedDB version is separate, in db.ts)
@@ -93,7 +94,10 @@ export async function collectLast(
 
 const str = (n?: number) => (n === undefined ? '' : String(n))
 
-/** Prefill: last time's sets if any, else the routine's targets. */
+/** The routine decides how many sets; kg and reps come from last time (extra sets repeat its final set), else from the routine. */
+export const prefill = <T,>(targets: T[], last?: WSet[]): (T | WSet)[] => targets.map((t, i) => last?.[i] ?? last?.[last.length - 1] ?? t)
+
+/** Workout in progress, prefilled from the routine and the last sets (see prefill). */
 export function buildActive(
   routine: Routine | undefined,
   names: Map<string, string>,
@@ -102,20 +106,54 @@ export function buildActive(
   id: string,
 ): Active {
   if (!routine) return { id, startedAt: now, title: 'Workout', exercises: [] }
-  return {
-    id,
-    startedAt: now,
-    title: routine.name,
-    routineId: routine.id,
-    // items whose exercise was deleted are skipped
-    exercises: routine.items.filter((it) => names.has(it.exerciseId)).map((it) => {
-      const prev = last.get(it.exerciseId)
-      const sets = prev
-        ? prev.map((s) => ({ reps: str(s.reps), kg: str(s.kg), done: false }))
-        : it.sets.map((s) => ({ reps: str(s.reps), kg: str(s.kg), done: false }))
-      return { exerciseId: it.exerciseId, name: names.get(it.exerciseId)!, sets }
-    }),
+  // items whose exercise was deleted are skipped
+  const exercises = routine.items.filter((it) => names.has(it.exerciseId)).map((it) => ({
+    exerciseId: it.exerciseId,
+    name: names.get(it.exerciseId)!,
+    sets: prefill(it.sets, last.get(it.exerciseId)).map((s) => ({ reps: str(s.reps), kg: str(s.kg), done: false })),
+  }))
+  return { id, startedAt: now, title: routine.name, routineId: routine.id, exercises, base: shape(exercises) }
+}
+
+const shape = (l: { exerciseId: string; sets: unknown[] }[]) => l.map((e): [string, number] => [e.exerciseId, e.sets.length])
+const nSets = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`
+
+/**
+ * Exercises and set counts changed since a routine workout started, one line each. Empty = nothing to offer: no change,
+ * no `base`, or the routine was deleted or edited meanwhile. A repeated exercise is matched by order of appearance.
+ */
+export function routineChanges(a: Active, routine: Routine | undefined, names: Map<string, string>): string[] {
+  if (!a.base || !routine) return []
+  if (JSON.stringify(shape(routine.items.filter((it) => names.has(it.exerciseId)))) !== JSON.stringify(a.base)) return []
+  const left = [...a.base]
+  const added: string[] = [], counts: string[] = []
+  for (const e of a.exercises) {
+    if (!names.has(e.exerciseId)) continue // deleted from the library during the workout
+    const i = left.findIndex(([id]) => id === e.exerciseId)
+    if (i < 0) { added.push(`Added: ${e.name} (${nSets(e.sets.length)})`); continue }
+    const [[, from]] = left.splice(i, 1)
+    if (from !== e.sets.length) counts.push(`${e.name}: ${from} to ${nSets(e.sets.length)}`)
   }
+  return [...added, ...left.map(([id]) => `Removed: ${names.get(id)}`), ...counts]
+}
+
+/** The routine with every exercise (still in the library) and set of the workout, ticked or not. */
+export const updateRoutine = (r: Routine, a: Active, names: Map<string, string>): Routine => ({
+  ...r,
+  items: a.exercises.filter((e) => names.has(e.exerciseId)).map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.map((s) => ({ reps: toNum(s.reps), kg: toNum(s.kg) })) })),
+})
+
+/** Exercises with unticked sets that have kg or reps: what Finish would drop. Blank sets don't count. */
+export function unticked(a: Active) {
+  const kept = new Set(a.exercises.filter((e) => e.sets.some((s) => s.done)).map((e) => e.exerciseId))
+  return a.exercises.flatMap((e) => {
+    const n = e.sets.filter((s) => !s.done && (s.kg || s.reps)).length
+    if (!n) return []
+    const text = kept.has(e.exerciseId)
+      ? `${n} of ${nSets(e.sets.length)} not saved`
+      : `${n > 1 && n === e.sets.length ? 'All ' : ''}${nSets(n)} not saved. The exercise will not be in this workout.`
+    return [{ exerciseId: e.exerciseId, name: e.name, n, text }]
+  })
 }
 
 /** Keeps only done sets; exercises without any done set are dropped. */
@@ -221,10 +259,23 @@ export function fmtDuration(ms: number): string {
 export const fmtKg = (kg: number, locale?: string) =>
   `${new Intl.NumberFormat(locale, { useGrouping: 'always', maximumFractionDigits: 1 }).format(kg)} kg`
 
+/** Calendar days from t to now (local time). */
+function daysAgo(t: number, now: number): number {
+  const day = (x: number) => { const d = new Date(x); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) }
+  return Math.round((day(now) - day(t)) / 864e5)
+}
+
+/** "Today", "Yesterday", "Sun, 20 Dec", or with the year when it is not the current one. */
+export function fmtDay(t: number, now: number): string {
+  const days = daysAgo(t, now)
+  if (days === 0 || days === 1) return days ? 'Yesterday' : 'Today'
+  const year = new Date(t).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
+  return new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year })
+}
+
 /** Relative ("today", "yesterday", "5 days ago") under 7 calendar days, else a locale date. */
 export function fmtRelDate(t: number, now: number, locale?: string): string {
-  const day = (x: number) => { const d = new Date(x); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) }
-  const days = Math.round((day(now) - day(t)) / 864e5)
+  const days = daysAgo(t, now)
   if (days >= 0 && days < 7) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-days, 'day')
   return new Date(t).toLocaleDateString(locale)
 }
@@ -235,6 +286,12 @@ export function recentExercises(newestFirst: Workout[], limit = 10): string[] {
   for (const w of newestFirst) for (const e of w.exercises) ids.add(e.exerciseId)
   return [...ids].slice(0, limit)
 }
+
+/** Workouts that have the exercise, with all its sets in each (order kept). */
+export const exerciseHistory = (workouts: Workout[], exerciseId: string) =>
+  workouts
+    .map((w) => ({ id: w.id, startedAt: w.startedAt, title: w.title, sets: w.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets) }))
+    .filter((w) => w.sets.length)
 
 /** Totals since Monday 00:00 local, plus the all-time workout count. */
 export function weekSummary(workouts: Workout[], now: number) {

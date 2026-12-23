@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { dbp, delRow, getLive, loadPhotos, putRow, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
-import { fitSize, live, PHOTO_MAX_BYTES, recentExercises, type Exercise } from './logic.ts'
-import { Header, Icon, Menu, PillAction, RoundButton, Sheet } from './ui.tsx'
+import { dbp, delRow, getLive, getRow, loadPhotos, putRow, MUSCLES, photos, setPhoto, uid, usage } from './db.ts'
+import { exerciseHistory, fitSize, fmtDay, live, PHOTO_MAX_BYTES, recentExercises, type Exercise } from './logic.ts'
+import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, Sheet } from './ui.tsx'
 import { useSynced } from './sync.ts'
 import { CREDITS } from './credits.ts'
 
@@ -67,12 +67,55 @@ export function Lightbox() {
   return url ? <img class="zoom" src={url} alt="" onClick={() => setUrl('')} /> : null
 }
 
+/** Exercise name in a card header: opens its history. */
+export function NameLink({ name, onClick }: { name: string; onClick: () => void }) {
+  // focus() because Safari does not focus a tapped button, and the sheet returns focus to its opener
+  return <button class="namelink" aria-haspopup="dialog" aria-label={`${name}, history`} onClick={(ev) => { ev.currentTarget.focus(); onClick() }}>{name}</button>
+}
+
+const HIST_PAGE = 20
+
+/** Sheet with the past sets of one exercise, newest first. An overlay: the screen below keeps its state and scroll. */
+export function ExerciseHistory({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+  const [muscle, setMuscle] = useState('')
+  const [rows, setRows] = useState<ReturnType<typeof exerciseHistory>>()
+  const [err, setErr] = useState(false)
+  const [max, setMax] = useState(HIST_PAGE)
+  useEffect(() => {
+    getRow('exercises', id).then((e) => setMuscle(e?.muscle ?? ''), () => {})
+    dbp.then((d) => d.getAllFromIndex('workouts', 'startedAt')).then((w) => setRows(exerciseHistory(live(w).reverse(), id))).catch(() => setErr(true))
+  }, [])
+  return (
+    <Sheet label={`${name}, history`} onClose={onClose}>
+      <Header title={name} left={<RoundButton label="Close" icon="close" onClick={onClose} />} right={<span class="sp" />} />
+      <div class="hmeta dim">
+        <Thumb id={id} name={name} size={56} />
+        <div>
+          {muscle && <div>{muscle}</div>}
+          {!!rows?.length && <div>{rows.length} {rows.length === 1 ? 'workout' : 'workouts'}</div>}
+        </div>
+      </div>
+      {err && <div class="err" role="alert">Could not read your history. Close and try again.</div>}
+      {rows?.length === 0 && <EmptyState title="No history yet" text="Finish a workout with this exercise to see its sets here." />}
+      {rows?.slice(0, max).map((w) => (
+        <div class="card sess" key={w.id}>
+          <h2>{fmtDay(w.startedAt, Date.now())}</h2>
+          <div class="dim">{w.title}</div>
+          <ol>{w.sets.map((s, k) => <li key={k}><span class="dim">{k + 1}</span>{s.kg} kg x {s.reps}</li>)}</ol>
+        </div>
+      ))}
+      {rows && rows.length > max && <button class="full" onClick={() => setMax(max + HIST_PAGE)}>Load more</button>}
+    </Sheet>
+  )
+}
+
+/** The library sorted by name, a reload, and whether it has been read yet. */
 export function useExercises() {
-  const [list, setList] = useState<Exercise[]>([])
+  const [list, setList] = useState<Exercise[]>()
   const reload = () => getLive('exercises').then((l) => setList(l.sort((a, b) => a.name.localeCompare(b.name))))
   useEffect(() => void reload(), [])
   useSynced(reload)
-  return [list, reload] as const
+  return [list ?? [], reload, !!list] as const
 }
 
 const match = (e: Exercise, q: string) => e.name.toLowerCase().includes(q.trim().toLowerCase())
@@ -174,6 +217,7 @@ export function Exercises() {
   const [form, setForm] = useState<Exercise | null>(null)
   const [isNew, setIsNew] = useState(false)
   const [msg, setMsg] = useState('')
+  const [hist, setHist] = useState<Exercise>()
   const file = useRef<HTMLInputElement>(null)
   const target = useRef('')
 
@@ -219,10 +263,11 @@ export function Exercises() {
       {shown.map((e) => (
         <div class="list-row xrow" key={e.id}>
           <Thumb id={e.id} name={e.name} />
-          <div class="grow">{e.name}<div class="dim">{e.muscle}</div></div>
+          <button class="grow rowbtn" aria-haspopup="dialog" aria-label={`${e.name}, history`} onClick={(ev) => { ev.currentTarget.focus(); setHist(e) }}>{e.name}<span class="dim">{e.muscle}</span></button>
           <Menu
             label={`Options for ${e.name}`}
             items={[
+              { label: 'History', onClick: () => setHist(e) },
               { label: 'Photo', onClick: () => { target.current = e.id; file.current!.click() } },
               ...(photos.has(e.id) ? [{ label: 'Remove photo', onClick: () => void setPhoto(e.id) }] : []),
               ...(e.builtin ? [] : [{ label: 'Edit', onClick: () => open(e) }, { label: 'Delete', onClick: () => void del(e), danger: true }]),
@@ -231,6 +276,7 @@ export function Exercises() {
         </div>
       ))}
       {!shown.length && q.trim() && <div class="empty"><p>No exercises match '{q.trim()}'</p></div>}
+      {hist && <ExerciseHistory id={hist.id} name={hist.name} onClose={() => setHist(undefined)} />}
     </>
   )
 }
