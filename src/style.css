@@ -142,6 +142,25 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 .wadd { width:100%; margin-top:6px }
 .wname { color:var(--acc-text); font-size:17px; font-weight:700; min-width:0; overflow-wrap:anywhere }
 .banner ~ main .wtop { margin-top:-12px }
+.werr { margin-top:8px; font-size:14px }
+/* exercise name as a button: opens its history (T39) */
+.namelink { width:100%; padding:0; background:none; border:0; border-radius:8px; font:inherit; color:inherit; text-align:left; overflow-wrap:anywhere }
+
+/* finish sheet (T38) */
+.sp { flex:none; width:44px }
+.fstats { display:flex; gap:24px }
+.fh { margin:20px 0 4px }
+.sheet .list-row .grow { overflow-wrap:anywhere }
+.chg { list-style:none; margin:4px 0 8px; padding:0 }
+.chg li { padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+/* sticks to the real bottom edge: covers the sheet's bottom padding (--pb), or rows would show below the buttons */
+.finact { --pb:calc(env(safe-area-inset-bottom) + 16px); position:sticky; bottom:calc(-1 * var(--pb)); margin-bottom:calc(-1 * var(--pb)); display:flex; flex-direction:column; gap:8px; padding:16px 0 var(--pb); background:var(--bg) }
+button.ghost:disabled { background:var(--surface-2); color:var(--dim); border-color:var(--line) }
+.pill.ghost:disabled { background:none; color:var(--dim); border-color:transparent }
+.savedmsg { display:flex; align-items:center; gap:8px; margin-bottom:4px; font-size:15px; font-weight:600; color:var(--ok) }
+.savedmsg.warn { color:var(--warn) }
+.savedmsg svg { flex:none }
+.savedmsg + p { margin:0 0 12px }
 
 /* exercises */
 .search { display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--line-strong); padding:0 2px; margin-bottom:8px; color:var(--dim); transition:border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out) }
@@ -151,6 +170,12 @@ button.pri:disabled, .pill:disabled { background:var(--surface-2); color:var(--d
 select.full { width:100%; margin-bottom:8px }
 .sec, .sect { margin:var(--s5) 0 var(--s2); font-size:20px; font-weight:600 }
 .pick { font-size:17px; cursor:pointer }
+.rowbtn { padding:0; background:none; border:0; border-radius:8px; font:inherit; text-align:left; overflow-wrap:anywhere }
+.hmeta { display:flex; align-items:center; gap:12px; margin-bottom:16px }
+.sess .dim { overflow-wrap:anywhere }
+.sess ol { list-style:none; margin:8px 0 0; padding:0 }
+.sess li { display:flex; align-items:center; gap:16px; min-height:32px; font-variant-numeric:tabular-nums }
+.sess li span { min-width:20px; text-align:center }
 
 /* routines */
 .wide { width:100%; display:flex; align-items:center; justify-content:center; gap:8px; margin:8px 0 }
@@ -184,6 +209,8 @@ main.withbar { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88p
 
 .pill.ghost { background:none; border-color:transparent; color:var(--acc-text) }
 input.rtitle { font-size:24px; font-weight:600; padding:12px 0; margin-bottom:8px; min-height:48px }
+.ro { display:flex; align-items:center; justify-content:center; min-height:44px; color:var(--dim); font-variant-numeric:tabular-nums }
+.fromlast { margin-bottom:8px }
 .rset { grid-template-columns:44px minmax(0,1fr) minmax(0,1fr) }
 .menu:has(.wnum) ul { left:0; right:auto }
 .hdr.bar3 { gap:4px }
@@ -225,6 +252,7 @@ main:focus { outline:none }
   .sheet { display:flex; align-items:center; justify-content:center; padding:24px; overflow:hidden; background:var(--scrim) }
   .sheet-in { --dy:8px; width:min(560px, 100vw - 48px); max-height:min(720px, 100vh - 48px); overflow-y:auto; overscroll-behavior:contain; background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:0 24px 24px }
   .sheet-in > .hdr:first-child { position:sticky; top:0; z-index:3; background:var(--bg); margin:0 0 12px; padding:16px 0 8px }
+  .finact { --pb:24px }
 }
 @media (min-width:900px) and (prefers-reduced-motion: no-preference) {
   .sheet { animation: fade var(--t-sheet) var(--ease-out) }
@@ -235,14 +263,16 @@ main:focus { outline:none }
   nav a:not(.on):hover { background:var(--surface); color:var(--fg) }
   .tile:hover { background:var(--surface-2) }
   .wcard:hover { outline:1px solid var(--line-strong) }
-  .pick:hover { background:var(--surface) }
+  .pick:hover, .rowbtn:hover { background:var(--surface) }
+  .namelink:hover { text-decoration:underline }
   button:not(:disabled):hover { border-color:var(--line-strong) }
   button.pri:not(:disabled):hover, .pill:not(:disabled, .ghost):hover { background-color:var(--acc-hover); border-color:var(--acc-hover) }
   button:disabled { cursor:not-allowed }
 }
 /* Press feedback on clickable rows (T36), after the hover rules so it wins */
 .wcard, .pick { transition:background-color var(--t-fast) var(--ease-out) }
-.wcard:active, .tile:active, .pick:active { background:var(--surface-2) }
+.wcard:active, .tile:active, .pick:active, .rowbtn:active { background:var(--surface-2) }
+.xrow .rowbtn:active { transform:none } /* a row, not a button: no press scale */
 @media (min-width:1280px) { .rgrid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 12px } }
 
 /* Sign in (T15): mobile = full-screen page; desktop = centred 400px card. */

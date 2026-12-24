@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { merge, photoPull, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary, errText, isNotFound, syncOverdue } from './logic.ts'
-import type { Workout, Routine } from './logic.ts'
+import { exerciseHistory, fmtDay, routineChanges, unticked, updateRoutine, merge, photoPull, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary, errText, isNotFound, syncOverdue } from './logic.ts'
+import type { Active, Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
   id, startedAt: t, endedAt: t + 1, title: 't', exercises: [{ exerciseId: exId, name: exId, sets: [{ reps, kg }] }],
@@ -16,7 +16,7 @@ test('numbers: comma, negatives, junk', () => {
   assert.equal(toNum('7,5'), 7.5)
 })
 
-test('last-time prefill beats routine targets', async () => {
+test('prefill: the routine decides the sets, last time gives kg and reps', async () => {
   const routine: Routine = {
     id: 'r', name: 'Push', order: 0,
     items: [{ exerciseId: 'gone', sets: [{}] }, { exerciseId: 'a', sets: [{ reps: 5, kg: 20 }, { reps: 5 }] }, { exerciseId: 'b', sets: [{ reps: 8 }] }],
@@ -24,19 +24,115 @@ test('last-time prefill beats routine targets', async () => {
   const last = await collectLast([w('2', 20, 'a', 10, 60), w('1', 10, 'a', 1, 1)], ['a', 'b'])
   const act = buildActive(routine, new Map([['a', 'A'], ['b', 'B']]), last, 0, 'id')
   assert.equal(act.exercises.length, 2) // deleted exercise skipped
-  assert.deepEqual(act.exercises[0].sets, [{ reps: '10', kg: '60', done: false }])
-  assert.deepEqual(act.exercises[1].sets, [{ reps: '8', kg: '', done: false }])
+  const set = (reps: string, kg: string) => ({ reps, kg, done: false })
+  assert.deepEqual(act.exercises[0].sets, [set('10', '60'), set('10', '60')]) // extra set repeats the final one
+  assert.deepEqual(act.exercises[1].sets, [set('8', '')]) // no history: routine values
+  assert.deepEqual(act.base, [['a', 2], ['b', 1]])
+  assert.equal('base' in buildActive(undefined, new Map(), last, 0, 'id'), false)
+
+  const start = (n: number) => {
+    const r = { ...routine, items: [{ exerciseId: 'a', sets: Array(n).fill({ reps: 1, kg: 1 }) }] }
+    return buildActive(r, new Map([['a', 'A']]), new Map([['a', [{ reps: 8, kg: 40 }, { reps: 7, kg: 42.5 }]]]), 0, 'id').exercises[0].sets
+  }
+  assert.deepEqual(start(2), [set('8', '40'), set('7', '42.5')])
+  assert.deepEqual(start(3), [set('8', '40'), set('7', '42.5'), set('7', '42.5')])
+  assert.deepEqual(start(1), [set('8', '40')])
+  assert.deepEqual(start(0), [])
+})
+
+const names = new Map([['a', 'A'], ['b', 'B'], ['c', 'C']])
+const rout = (...l: [string, number][]): Routine => ({ id: 'r', name: 'Push', order: 3, items: l.map(([exerciseId, n]) => ({ exerciseId, sets: Array(n).fill({ reps: 5 }) })) })
+const begin = (r: Routine) => buildActive(r, names, new Map(), 0, 'id')
+/** The workout now has these exercises and set counts. */
+const now = (a: Active, ...l: [string, number][]): Active => ({ ...a, exercises: l.map(([id, n]) => ({ exerciseId: id, name: names.get(id)!, sets: Array(n).fill({ reps: '5', kg: '', done: false }) })) })
+
+test('routine changes: sets and exercises added, removed or undone', () => {
+  const r = rout(['a', 3], ['b', 2])
+  const ch = (...l: [string, number][]) => routineChanges(now(begin(r), ...l), r, names)
+  assert.deepEqual(ch(['a', 3], ['b', 2]), [])
+  assert.deepEqual(ch(['a', 4], ['b', 1]), ['A: 3 to 4 sets', 'B: 2 to 1 set'])
+  assert.deepEqual(ch(['a', 0], ['b', 2]), ['A: 3 to 0 sets'])
+  assert.deepEqual(ch(['a', 4], ['c', 1]), ['Added: C (1 set)', 'Removed: B', 'A: 3 to 4 sets'])
+  assert.deepEqual(ch(['b', 2], ['a', 3]), []) // removed and added again: order only
+  const rep = rout(['a', 3], ['b', 2], ['a', 1])
+  assert.deepEqual(routineChanges(begin(rep), rep, names), [])
+  assert.deepEqual(routineChanges(now(begin(rep), ['a', 3], ['b', 2], ['a', 2]), rep, names), ['A: 1 to 2 sets'])
+  assert.deepEqual(routineChanges(now(begin(rep), ['a', 3], ['b', 2]), rep, names), ['Removed: A'])
+})
+
+test('routine changes: no offer when the routine changed, is gone, or there is no base', () => {
+  const r = rout(['a', 3], ['b', 2])
+  const a = now(begin(r), ['a', 4], ['b', 2])
+  assert.deepEqual(routineChanges(a, undefined, names), [])
+  assert.deepEqual(routineChanges(a, rout(['a', 3], ['b', 3]), names), [])
+  assert.deepEqual(routineChanges(a, rout(['a', 3]), names), [])
+  assert.deepEqual(routineChanges({ ...a, base: undefined }, r, names), [])
+  // an exercise already gone from the library is ignored; the update drops it
+  const old = rout(['gone', 2], ['a', 3])
+  const b = now(begin(old), ['a', 4])
+  assert.deepEqual(routineChanges(b, old, names), ['A: 3 to 4 sets'])
+  assert.deepEqual(updateRoutine(old, b, names).items.map((i) => i.exerciseId), ['a'])
+})
+
+test('exercise added and then deleted from the library: not offered, not written, still saved', () => {
+  const r = rout(['a', 1])
+  const x = { exerciseId: 'x', name: 'X', sets: [{ reps: '5', kg: '10', done: true }] }
+  const only = { ...begin(r), exercises: [...begin(r).exercises, x] }
+  assert.deepEqual(routineChanges(only, r, names), [])
+  const more = { ...now(begin(r), ['a', 2]) }
+  more.exercises.push(x)
+  assert.deepEqual(routineChanges(more, r, names), ['A: 1 to 2 sets'])
+  assert.deepEqual(updateRoutine(r, more, names).items.map((i) => i.exerciseId), ['a'])
+  assert.deepEqual(finishWorkout(more, 1).exercises, [{ exerciseId: 'x', name: 'X', sets: [{ reps: 5, kg: 10 }] }])
+})
+
+test('update routine: every set, ticked or not; id, name and order kept', () => {
+  const r = rout(['a', 1])
+  const a = { ...begin(r), exercises: [{ exerciseId: 'c', name: 'C', sets: [{ reps: '5', kg: '10,5', done: true }, { reps: '', kg: '', done: false }] }] }
+  assert.deepEqual(updateRoutine(r, a, names), { id: 'r', name: 'Push', order: 3, items: [{ exerciseId: 'c', sets: [{ reps: 5, kg: 10.5 }, { reps: undefined, kg: undefined }] }] })
+})
+
+test('unticked sets: only those with data, with the text per exercise', () => {
+  const s = (kg: string, reps: string, done = false) => ({ kg, reps, done })
+  const text = (...sets: ReturnType<typeof s>[]) => unticked({ id: '', startedAt: 0, title: '', exercises: [{ exerciseId: 'a', name: 'A', sets }] }).map((e) => `${e.n}: ${e.text}`)
+  const gone = ' The exercise will not be in this workout.'
+  assert.deepEqual(text(s('1', '1', true), s('', '')), [])
+  assert.deepEqual(text(s('', ''), s('', '')), [])
+  assert.deepEqual(text(s('1', '1', true), s('1', ''), s('', '1'), s('', '')), ['2: 2 of 4 sets not saved'])
+  assert.deepEqual(text(s('1', '1'), s('1', '1')), ['2: All 2 sets not saved.' + gone])
+  assert.deepEqual(text(s('1', '1'), s('1', '1'), s('', '')), ['2: 2 sets not saved.' + gone])
+  assert.deepEqual(text(s('1', '1')), ['1: 1 set not saved.' + gone])
+})
+
+test('exercise history: one entry per workout, order kept, repeated exercise merged', () => {
+  const twice: Workout = { ...w('2', 20, 'a', 8, 40), exercises: [...w('', 0, 'a', 8, 40).exercises, ...w('', 0, 'b', 1, 1).exercises, ...w('', 0, 'a', 7, 40).exercises] }
+  assert.deepEqual(exerciseHistory([w('3', 30, 'a', 9, 40), twice, w('1', 10, 'b', 1, 1), w('0', 5, 'a', 5, 5)], 'a'), [
+    { id: '3', startedAt: 30, title: 't', sets: [{ reps: 9, kg: 40 }] },
+    { id: '2', startedAt: 20, title: 't', sets: [{ reps: 8, kg: 40 }, { reps: 7, kg: 40 }] },
+    { id: '0', startedAt: 5, title: 't', sets: [{ reps: 5, kg: 5 }] },
+  ])
+  assert.deepEqual(exerciseHistory([], 'a'), [])
+})
+
+test('history date: today, yesterday, this year, another year', () => {
+  const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).getTime()
+  const t = at(2026, 12, 22, 0)
+  assert.equal(fmtDay(at(2026, 12, 22, 23), t), 'Today')
+  assert.equal(fmtDay(at(2026, 12, 21, 23), t), 'Yesterday')
+  assert.match(fmtDay(at(2026, 12, 20), t), /^Sun,? 20 Dec$/)
+  assert.match(fmtDay(at(2025, 12, 20), t), /^Sat,? 20 Dec 2025$/)
 })
 
 test('finish keeps only done sets and drops empty exercises', () => {
-  const act = {
-    id: 'id', startedAt: 1000, title: 'x',
+  const act: Active = {
+    id: 'id', startedAt: 1000, title: 'x', base: [['a', 2], ['b', 1]],
     exercises: [
       { exerciseId: 'a', name: 'A', sets: [{ reps: '5', kg: '10,5', done: true }, { reps: '5', kg: '10', done: false }] },
       { exerciseId: 'b', name: 'B', sets: [{ reps: '5', kg: '10', done: false }] },
     ],
   }
   const f = finishWorkout(act, 5000)
+  assert.equal('base' in f, false)
   assert.equal(f.exercises.length, 1)
   assert.deepEqual(f.exercises[0].sets, [{ reps: 5, kg: 10.5 }])
   assert.equal(f.endedAt - f.startedAt, 4000)

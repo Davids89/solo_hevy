@@ -95,10 +95,12 @@ export function Menu({ label = 'More', text, items }: { label?: string; text?: s
   const [up, setUp] = useState(false)
   useEffect(() => {
     if (!open) return
-    // open upwards when the list would spill past the dialog (or window) bottom
-    const r = root.current?.querySelector('ul')?.getBoundingClientRect()
-    const limit = Math.min(innerHeight, (matchMedia('(min-width:900px)').matches && root.current?.closest('.sheet-in')?.getBoundingClientRect().bottom) || innerHeight)
-    if (r && r.bottom > limit) setUp(true)
+    // open upwards when the list would spill past the dialog (or window) bottom or under a bottom bar, if there is more room above
+    const r = root.current!.querySelector('ul')!.getBoundingClientRect()
+    // the desktop sidebar is not below the list, so it doesn't count; a sheet covers the bars
+    const bars = root.current!.closest('.sheet') ? [] : [...document.querySelectorAll('nav, .minibar')].map((n) => n.getBoundingClientRect()).filter((b) => b.left < r.right && b.right > r.left)
+    const limit = Math.min(innerHeight, ...bars.map((b) => b.top), (matchMedia('(min-width:900px)').matches && root.current?.closest('.sheet-in')?.getBoundingClientRect().bottom) || innerHeight)
+    if (r.bottom > limit && root.current!.getBoundingClientRect().top > limit - r.top) setUp(true)
     const close = (ev: Event) => { if (!root.current?.contains(ev.target as Node)) shut() }
     addEventListener('pointerdown', close)
     return () => removeEventListener('pointerdown', close)
