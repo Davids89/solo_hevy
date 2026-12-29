@@ -1392,3 +1392,118 @@ one by one.
   and open again); the comma in "Sun, 20 Dec" is whatever the browser's `en-GB` format gives.
 - Put `ExerciseHistory` in `exercises.tsx`, which the other screens already import, to avoid new import
   cycles. Reading all workouts once is fine (the picker already does it).
+
+---
+
+# Exercise blocks (T40-T42)
+
+Source: `docs/designs/exercise-blocks-spec.md` and the mockup `docs/designs/exercise-blocks.html`.
+Status: approved. Order: T40, T41, T42.
+
+## Shared acceptance criteria
+- Routines, workouts, a workout in progress and v1/v2 backups from before this change open, start,
+  finish, import and sync as before, with no migration.
+- Blocks survive sync, export and import unchanged. Everything works signed out and offline.
+- At 320, 390 and 1280 px, by keyboard and with reduced motion: nothing cut off, accessible names,
+  visible focus, targets at least 44x44 px, matching the approved design.
+- `npm test` and `npm run build` pass.
+
+## Data
+- `items` stays a flat list; only optional fields are added (`Routine.blocks`, `RoutineItem.blockId`),
+  so older clients can still read the row. Workouts store their own copy of the blocks.
+- Rounds = number of sets of the block's exercises, not a second stored number. If stored counts
+  differ, the highest is used and the rest is filled with blank sets.
+- No block type, new dependency, route, table, IndexedDB version or backup `schemaVersion`.
+
+## Out of scope (all three)
+Block types, templates, nested or shared blocks, duplicating blocks, drag and drop, timers, different
+rounds per exercise, creating, grouping or editing blocks or adding an exercise to a block during a
+workout, blocks on routine or Home cards.
+
+---
+
+## T40. Group a routine's exercises in blocks
+
+**Problem:** Supersets and circuits cannot be planned: a routine is a flat list of exercises.
+**Goal:** Group exercises in a block with a name, a description, two rests and a number of rounds.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given the editor, when I tap Add block, then a block appears at the end with 3 rounds and no
+  exercises; its name, description, both rests and rounds are editable.
+- [ ] Given a block, when I pick an exercise from its add button, then it goes to the end of that block
+  with one set per round.
+- [ ] Given an empty block, when I save, then nothing is saved and a message at that block asks to add
+  an exercise or delete the block. One exercise is enough.
+- [ ] Given a blank name, then it saves as "Block". Name max 60, description max 500 with line breaks kept.
+- [ ] Each rest is whole seconds 0-600 or empty (0 or empty = not shown); rounds are 1-20. Other values
+  cannot be saved and show why.
+- [ ] Raising rounds adds a blank set to every exercise; lowering removes the last ones; other sets keep
+  their values.
+- [ ] Block exercises have one kg / reps row per round and no control to add or delete a single set (no
+  set menu, no swipe). The T37 rule for exercises with history still applies.
+- [ ] A block moves as one unit past one loose exercise or one whole block; a loose exercise moves past a
+  whole block, never into it. An exercise in a block moves only inside it.
+- [ ] Move into a block: goes to its end, sets trimmed or filled with blanks to match the rounds. Move
+  out: loose right after the block, same sets. Remove deletes it from the routine.
+- [ ] Ungroup keeps exercises, order and sets. Delete block asks for confirmation and removes its
+  exercises. Ungroup and move-in do not confirm.
+- [ ] Repeated block names are told apart as "Superset (block 2)"; a blank or "Block" name shows as
+  "Block 2".
+- [ ] After any block edit, Cancel shows "Discard changes?"; accepting leaves the stored routine
+  unchanged. A saved routine reopens as left.
+- [ ] Unit test: an item pointing to a missing block shows as loose, an empty stored block is ignored,
+  every exercise shows exactly once.
+- [ ] Unit test: a backup with an invalid block (wrong type, rest out of range) is rejected with a
+  readable error and current data is unchanged.
+
+---
+
+## T41. Follow blocks round by round in the workout
+
+**Problem:** A workout lists all the sets of one exercise before the next, which does not fit a superset.
+**Goal:** Do a block round by round, and keep it when finishing and updating the routine.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Order follows the routine. Each block shows name, description, rests and rounds ("x3"), then rounds
+  1..N, each listing every exercise with previous value, kg, reps and tick.
+- [ ] Exercise rest shows as text between exercises, and is hidden everywhere if the block has one
+  exercise. Round rest shows after each round except the last. No timer, sound or vibration.
+- [ ] Prefill per round follows the T37 rule.
+- [ ] Add round: every exercise gets one unticked set with the kg / reps of its last one; stops at 20.
+  Any round can be deleted without confirmation, from every exercise; the last one left cannot.
+- [ ] Only ticked sets are saved on finish, as today.
+- [ ] Removing an exercise keeps the others grouped; removing the last removes the block. "+ Add Exercise"
+  still adds a loose one at the end.
+- [ ] Reopening the app or editing the routine meanwhile keeps the workout's blocks, values and ticks.
+- [ ] Finish sheet: one line per block for round changes ("Push superset: 3 to 4 rounds"), not one per
+  exercise; "Removed block: X" when a block was removed.
+- [ ] "Finish and update routine" writes new rounds and exercises and keeps block name, description, rests
+  and position; a block left empty is removed. "Finish without updating" leaves the routine unchanged.
+- [ ] If the routine's grouping changed since the start (here or by sync), there is no routine offer. If
+  only name, description or rests changed, the offer stays and the update keeps the routine's current texts.
+- [ ] A finished workout stores its own copy of each block with at least one saved exercise. Volume, set
+  count and exercise history equal those of the same sets without blocks.
+- [ ] A workout started before this change can be finished and gets the offer as before.
+- [ ] Unit tests for start, finish, update and change detection: a block between loose exercises, two
+  blocks, the same exercise inside and outside a block, an exercise deleted from the library, and a
+  workout with the old `base`.
+
+### Notes
+- A block keeps the number it had at the start of the workout, also after another block is removed, so
+  headings, menus and the finish sheet agree.
+
+---
+
+## T42. Show blocks in the workout detail
+
+**Problem:** A finished workout would lose the grouping.
+**Goal:** See which exercises were done together, with the block's texts at that time.
+**Priority:** P2
+
+### Acceptance criteria
+- [ ] Each block shows name, description and rests, with its exercises grouped in order, each with its own
+  saved sets. No round headings.
+- [ ] Editing kg / reps and saving keeps the blocks. Later routine edits do not change the workout.
+  Workouts without blocks look as before.

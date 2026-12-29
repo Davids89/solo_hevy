@@ -216,6 +216,41 @@ input.rtitle { font-size:24px; font-weight:600; padding:12px 0; margin-bottom:8p
 .hdr.bar3 { gap:4px }
 .hdr.bar3 .pill { padding:6px 8px }
 
+/* exercise blocks (T40-T42) */
+textarea { font:inherit; color:inherit; display:block; width:100%; min-width:0; min-height:44px; padding:10px 2px; background:transparent; border:0; border-bottom:1px solid var(--line-strong); border-radius:0; caret-color:var(--fg); resize:none; field-sizing:content; transition:border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out) }
+textarea::placeholder { color:var(--dim); opacity:1 }
+textarea:focus-visible { outline:none; border-bottom-color:var(--fg); box-shadow:0 1px 0 var(--fg) }
+.block { border:1px solid var(--line-strong) }
+.block.invalid { border-color:var(--bad) }
+.card .bhead { align-items:flex-start; gap:var(--s2) }
+.bhead > :first-child { flex:1; min-width:0 }
+.bhead h2 { font-weight:700; overflow-wrap:anywhere }
+.over { display:block; font-size:13px; font-weight:600; color:var(--dim) }
+input.bname { font-size:17px; font-weight:700 }
+.x { flex:none; padding:2px 8px; border-radius:var(--r-sm); background:var(--surface-2); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums }
+.bdesc { margin:0 0 var(--s2); font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere }
+.bfield { display:flex; align-items:center; justify-content:space-between; gap:var(--s3); min-height:48px; font-size:14px }
+.bfield input, .bfield select { width:72px; flex:none; text-align:center; font-size:16px }
+.berr { font-size:14px; margin:var(--s1) 0 }
+.bex { border-top:1px solid var(--line); margin-top:var(--s3); padding-top:var(--s2) }
+.card .bex h3 { flex:1; min-width:0; margin:0 }
+p.bex { padding-top:var(--s3); margin-bottom:0; text-align:center }
+.eset { grid-template-columns:52px minmax(0,1fr) minmax(0,1fr) }
+.bset { grid-template-columns:minmax(0,1fr) 56px 56px 44px }
+.block > .whead { margin-top:var(--s3) }
+.rnd { border-top:1px solid var(--line); padding-top:var(--s1) }
+.rh { display:flex; align-items:center; justify-content:space-between; min-height:44px }
+.rh h3 { margin:0; font-size:14px; font-weight:600 }
+.wx { margin:var(--s1) 0 }
+.wxn { display:flex; align-items:center; gap:var(--s2) }
+.wxn h4 { flex:1; min-width:0; margin:0 }
+.rx { font-size:14px; color:var(--dim); padding:var(--s1) 0 var(--s1) 48px }
+.rr { display:flex; align-items:center; gap:var(--s2); margin:var(--s2) 0; font-size:14px; font-weight:600; text-align:center; justify-content:center }
+.rr::before, .rr::after { content:""; flex:1; min-width:12px; height:1px; background:var(--line-strong) }
+.rr + .rnd { border-top:0 }
+.menu ul { width:max-content; max-width:min(264px, 100vw - 64px); max-height:50vh; overflow-y:auto }
+.menu li button { overflow-wrap:anywhere }
+
 /* Glass tab bar and mini-bar (T26, T35). Solid --surface with --shadow-bar above is the fallback. */
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
   nav, .minibar { background:var(--glass); -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur); box-shadow:var(--glass-edge) }

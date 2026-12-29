@@ -67,10 +67,10 @@ export function Lightbox() {
   return url ? <img class="zoom" src={url} alt="" onClick={() => setUrl('')} /> : null
 }
 
-/** Exercise name in a card header: opens its history. */
-export function NameLink({ name, onClick }: { name: string; onClick: () => void }) {
+/** Exercise name in a card header: opens its history. `label` when the name alone is repeated on the screen. */
+export function NameLink({ name, label = name, onClick }: { name: string; label?: string; onClick: () => void }) {
   // focus() because Safari does not focus a tapped button, and the sheet returns focus to its opener
-  return <button class="namelink" aria-haspopup="dialog" aria-label={`${name}, history`} onClick={(ev) => { ev.currentTarget.focus(); onClick() }}>{name}</button>
+  return <button class="namelink" aria-haspopup="dialog" aria-label={`${label}, history`} onClick={(ev) => { ev.currentTarget.focus(); onClick() }}>{name}</button>
 }
 
 const HIST_PAGE = 20

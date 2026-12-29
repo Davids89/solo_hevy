@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { dbp, delRow, getMeta, getRow, putRow } from './db.ts'
-import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, setCount, toNum, volume, type Workout } from './logic.ts'
-import { EmptyState, Header, Icon, Menu, RoundButton, StatBlock, selectAll } from './ui.tsx'
+import { backupDue, cleanNum, fmtDuration, fmtKg, fmtRelDate, group, setCount, toNum, volume, type WExercise, type Workout } from './logic.ts'
+import { BlockInfo, EmptyState, Header, Icon, Menu, RoundButton, StatBlock, selectAll } from './ui.tsx'
 import { useSynced } from './sync.ts'
 import { ExerciseHistory, NameLink, Thumb } from './exercises.tsx'
 import { takeFinished } from './workout.tsx'
@@ -115,6 +115,23 @@ function Detail({ id }: { id: string }) {
   const upd = (i: number, k: number, p: Partial<{ kg: string; reps: string }>) =>
     setEdit(edit.map((r, a) => (a === i ? r.map((s, b) => (b === k ? { ...s, ...p } : s)) : r)))
 
+  const exercise = (e: WExercise & { i: number }, block = false) => {
+    const { i } = e
+    const H = block ? 'h3' : 'h2'
+    return (
+      <div class={block ? 'bex' : 'card'} key={i}>
+        <header><Thumb id={e.exerciseId} name={e.name} size={44} /><H class="wname"><NameLink name={e.name} onClick={() => setHist({ id: e.exerciseId, name: e.name })} /></H></header>
+        {e.sets.map((_, k) => (
+          <div class="wset rset" key={k}>
+            <span class="dim wn">{k + 1}</span>
+            <input aria-label={`Set ${k + 1} kg`} inputMode="decimal" onFocus={selectAll} value={edit[i]?.[k]?.kg} onInput={(ev) => upd(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
+            <input aria-label={`Set ${k + 1} reps`} inputMode="numeric" onFocus={selectAll} value={edit[i]?.[k]?.reps} onInput={(ev) => upd(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
+          </div>
+        ))}
+      </div>
+    )
+  }
+
   return (
     <>
       <Header
@@ -124,18 +141,14 @@ function Detail({ id }: { id: string }) {
       />
       {saved && <div class={'savedmsg' + (saved === 'failed' ? ' warn' : '')} role="status"><Icon name="check" size={20} /><span>{SAVED[saved]}</span></div>}
       <p class="dim">{new Date(w.startedAt).toLocaleString()} · {fmtDuration(w.endedAt - w.startedAt)}</p>
-      {w.exercises.map((e, i) => (
-        <div class="card" key={i}>
-          <header><Thumb id={e.exerciseId} name={e.name} size={44} /><h2 class="wname"><NameLink name={e.name} onClick={() => setHist({ id: e.exerciseId, name: e.name })} /></h2></header>
-          {e.sets.map((_, k) => (
-            <div class="wset rset" key={k}>
-              <span class="dim wn">{k + 1}</span>
-              <input aria-label={`Set ${k + 1} kg`} inputMode="decimal" onFocus={selectAll} value={edit[i]?.[k]?.kg} onInput={(ev) => upd(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
-              <input aria-label={`Set ${k + 1} reps`} inputMode="numeric" onFocus={selectAll} value={edit[i]?.[k]?.reps} onInput={(ev) => upd(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
-            </div>
-          ))}
-        </div>
-      ))}
+      {group(w.exercises.map((e, i) => ({ ...e, i })), w.blocks).map(({ block: b, items }) => (b ? (
+        <section class="card block" key={b.id} aria-label={b.name || 'Block'}>
+          {!['', 'Block'].includes(b.name) && <span class="over">Block</span>}
+          <h2>{b.name || 'Block'}</h2>
+          <BlockInfo block={b} count={items.length} />
+          {items.map((e) => exercise(e, true))}
+        </section>
+      ) : exercise(items[0])))}
       <div class="bar">
         <button class="pri" onClick={save}>Save changes</button>
       </div>

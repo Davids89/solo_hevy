@@ -1,9 +1,12 @@
 // Pure logic (no DOM, no IndexedDB) so it can be tested with `node --test`.
 export type Exercise = { id: string; name: string; muscle: string; builtin: boolean } & Sync
-export type RoutineItem = { exerciseId: string; sets: { reps?: number; kg?: number }[] }
-export type Routine = { id: string; name: string; order: number; items: RoutineItem[] } & Sync
+/** Exercises done in rounds (superset, circuit...). It has no type. Its rounds are the number of sets of its exercises. Rests in seconds, 0 = none. */
+export type Block = { id: string; name: string; description?: string; rest?: number; roundRest?: number }
+// Items stay a flat list and point to their block, so older versions of the app can still read the row.
+export type RoutineItem = { exerciseId: string; sets: { reps?: number; kg?: number }[]; blockId?: string }
+export type Routine = { id: string; name: string; order: number; items: RoutineItem[]; blocks?: Block[] } & Sync
 export type WSet = { reps: number; kg: number }
-export type WExercise = { exerciseId: string; name: string; sets: WSet[] }
+export type WExercise = { exerciseId: string; name: string; sets: WSet[]; blockId?: string }
 export type Workout = {
   id: string
   startedAt: number
@@ -11,6 +14,7 @@ export type Workout = {
   title: string
   routineId?: string
   exercises: WExercise[]
+  blocks?: Block[] // own copy: later routine edits do not change it
   importKey?: string
 } & Sync
 // Active workout keeps raw strings so typing "12." or "" works; converted on finish.
@@ -20,8 +24,9 @@ export type Active = {
   startedAt: number
   title: string
   routineId?: string
-  exercises: { exerciseId: string; name: string; sets: ASet[] }[]
-  base?: [exerciseId: string, sets: number][] // what a routine workout started with (T37); missing in older ones
+  exercises: { exerciseId: string; name: string; sets: ASet[]; blockId?: string }[]
+  blocks?: Block[] // as at the start; one whose exercises were all removed or deleted from the library stays here, so numbers and labels do not change
+  base?: [exerciseId: string, sets: number, blockId?: string][] // what a routine workout started with (T37); missing in older ones
 }
 
 export const SCHEMA_VERSION = 2 // backup file format (the IndexedDB version is separate, in db.ts)
@@ -97,6 +102,45 @@ const str = (n?: number) => (n === undefined ? '' : String(n))
 /** The routine decides how many sets; kg and reps come from last time (extra sets repeat its final set), else from the routine. */
 export const prefill = <T,>(targets: T[], last?: WSet[]): (T | WSet)[] => targets.map((t, i) => last?.[i] ?? last?.[last.length - 1] ?? t)
 
+export const MAX_ROUNDS = 20
+export const MAX_REST = 600
+/** Text of a rest field: empty or a whole number of seconds in range. */
+export const validRest = (s: string) => /^\d*$/.test(s.trim()) && Number(s) <= MAX_REST
+
+/** Exercises in order, those of a block together where its first one is. A missing block = loose; an empty block is left out. */
+export function group<T extends { blockId?: string }>(items: T[], blocks: Block[] = []): { block?: Block; items: T[] }[] {
+  const made = new Map(blocks.map((block) => [block.id, { block, items: [] as T[] }]))
+  const out: { block?: Block; items: T[] }[] = []
+  for (const it of items) {
+    const g = made.get(it.blockId ?? '')
+    if (!g) out.push({ items: [it] })
+    else if (g.items.push(it) === 1) out.push(g)
+  }
+  return out
+}
+/** Sets cut or filled with blank ones to match the rounds. */
+export const resize = <T,>(sets: T[], n: number, blank: () => T): T[] => Array.from({ length: n }, (_, i) => sets[i] ?? blank())
+/** Rounds of a block: the highest set count if they differ. */
+export const roundsOf = (items: { sets: unknown[] }[]) => Math.max(1, ...items.map((it) => it.sets.length))
+/** `{ blocks }` with the ones in use, in order; `{}` when there are none. */
+const usedBlocks = (items: { blockId?: string }[], blocks?: Block[]): { blocks?: Block[] } => {
+  const used = group(items, blocks).flatMap((g) => g.block ?? [])
+  return used.length ? { blocks: used } : {}
+}
+const inBlock = (it: { blockId?: string }) => (it.blockId ? { blockId: it.blockId } : {})
+/** Routine items as the app uses them: grouped, every exercise of a block with all its rounds, no link to a missing block. */
+export const routineItems = (r: Routine): RoutineItem[] =>
+  group(r.items, r.blocks).flatMap(({ block, items }) =>
+    items.map(({ blockId, ...it }) => (block ? { ...it, blockId, sets: resize(it.sets, roundsOf(items), () => ({})) } : it)))
+
+const unnamed = (b: { name: string }) => ['', 'Block'].includes(b.name.trim())
+/** Name to tell a block apart in menus and messages: "Superset", "Superset (block 2)" if repeated, "Block 2" without a name. */
+export function blockLabel(blocks: { name: string }[], i: number): string {
+  if (unnamed(blocks[i])) return `Block ${i + 1}`
+  const name = blocks[i].name.trim()
+  return blocks.some((b, j) => j !== i && b.name.trim() === name) ? `${name} (block ${i + 1})` : name
+}
+
 /** Workout in progress, prefilled from the routine and the last sets (see prefill). */
 export function buildActive(
   routine: Routine | undefined,
@@ -107,41 +151,53 @@ export function buildActive(
 ): Active {
   if (!routine) return { id, startedAt: now, title: 'Workout', exercises: [] }
   // items whose exercise was deleted are skipped
-  const exercises = routine.items.filter((it) => names.has(it.exerciseId)).map((it) => ({
+  const exercises = routineItems(routine).filter((it) => names.has(it.exerciseId)).map((it) => ({
     exerciseId: it.exerciseId,
     name: names.get(it.exerciseId)!,
     sets: prefill(it.sets, last.get(it.exerciseId)).map((s) => ({ reps: str(s.reps), kg: str(s.kg), done: false })),
+    ...inBlock(it),
   }))
-  return { id, startedAt: now, title: routine.name, routineId: routine.id, exercises, base: shape(exercises) }
+  return { id, startedAt: now, title: routine.name, routineId: routine.id, exercises, ...usedBlocks(routine.items, routine.blocks), base: shape(exercises) }
 }
 
-const shape = (l: { exerciseId: string; sets: unknown[] }[]) => l.map((e): [string, number] => [e.exerciseId, e.sets.length])
+// the block goes in only for exercises that have one, so the `base` of older workouts still matches
+const shape = (l: { exerciseId: string; sets: unknown[]; blockId?: string }[]) =>
+  l.map((e): [string, number, string?] => (e.blockId ? [e.exerciseId, e.sets.length, e.blockId] : [e.exerciseId, e.sets.length]))
 const nSets = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`
 
 /**
- * Exercises and set counts changed since a routine workout started, one line each. Empty = nothing to offer: no change,
- * no `base`, or the routine was deleted or edited meanwhile. A repeated exercise is matched by order of appearance.
+ * Exercises, set counts and block rounds changed since a routine workout started, one line each. Empty = nothing to offer:
+ * no change, no `base`, or the exercises, sets or grouping of the routine changed meanwhile. A repeated exercise is matched by order of appearance.
  */
 export function routineChanges(a: Active, routine: Routine | undefined, names: Map<string, string>): string[] {
   if (!a.base || !routine) return []
-  if (JSON.stringify(shape(routine.items.filter((it) => names.has(it.exerciseId)))) !== JSON.stringify(a.base)) return []
+  if (JSON.stringify(shape(routineItems(routine).filter((it) => names.has(it.exerciseId)))) !== JSON.stringify(a.base)) return []
   const left = [...a.base]
   const added: string[] = [], counts: string[] = []
   for (const e of a.exercises) {
     if (!names.has(e.exerciseId)) continue // deleted from the library during the workout
-    const i = left.findIndex(([id]) => id === e.exerciseId)
+    const i = left.findIndex(([id, , block]) => id === e.exerciseId && block === e.blockId)
     if (i < 0) { added.push(`Added: ${e.name} (${nSets(e.sets.length)})`); continue }
     const [[, from]] = left.splice(i, 1)
-    if (from !== e.sets.length) counts.push(`${e.name}: ${from} to ${nSets(e.sets.length)}`)
+    if (!e.blockId && from !== e.sets.length) counts.push(`${e.name}: ${from} to ${nSets(e.sets.length)}`)
   }
-  return [...added, ...left.map(([id]) => `Removed: ${names.get(id)}`), ...counts]
+  const rounds: string[] = [], gone: string[] = []
+  a.blocks?.forEach((b, i, all) => {
+    const from = a.base!.find(([, , block]) => block === b.id)?.[1]
+    const to = a.exercises.find((e) => e.blockId === b.id)?.sets.length
+    if (to === undefined) gone.push(`Removed block: ${blockLabel(all, i)}`)
+    else if (from !== to) rounds.push(`${blockLabel(all, i)}: ${from} to ${to} ${to === 1 ? 'round' : 'rounds'}`)
+  })
+  const lines = [...added, ...left.map(([id]) => `Removed: ${names.get(id)}`), ...counts, ...rounds]
+  // a block whose exercises were already deleted from the library is told, but is not a reason to offer the update
+  return lines.length ? [...lines, ...gone] : []
 }
 
-/** The routine with every exercise (still in the library) and set of the workout, ticked or not. */
-export const updateRoutine = (r: Routine, a: Active, names: Map<string, string>): Routine => ({
-  ...r,
-  items: a.exercises.filter((e) => names.has(e.exerciseId)).map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.map((s) => ({ reps: toNum(s.reps), kg: toNum(s.kg) })) })),
-})
+/** The routine with every exercise (still in the library) and set of the workout, ticked or not. Blocks keep the routine's own texts and rests. */
+export function updateRoutine({ blocks, ...r }: Routine, a: Active, names: Map<string, string>): Routine {
+  const items = a.exercises.filter((e) => names.has(e.exerciseId)).map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.map((s) => ({ reps: toNum(s.reps), kg: toNum(s.kg) })), ...inBlock(e) }))
+  return { ...r, items, ...usedBlocks(items, blocks) }
+}
 
 /** Exercises with unticked sets that have kg or reps: what Finish would drop. Blank sets don't count. */
 export function unticked(a: Active) {
@@ -163,9 +219,10 @@ export function finishWorkout(a: Active, now: number): Workout {
       exerciseId: e.exerciseId,
       name: e.name,
       sets: e.sets.filter((s) => s.done).map((s) => ({ reps: toNum(s.reps) ?? 0, kg: toNum(s.kg) ?? 0 })),
+      ...inBlock(e),
     }))
     .filter((e) => e.sets.length)
-  const w: Workout = { id: a.id, startedAt: a.startedAt, endedAt: now, title: a.title, exercises }
+  const w: Workout = { id: a.id, startedAt: a.startedAt, endedAt: now, title: a.title, exercises, ...usedBlocks(exercises, a.blocks) }
   if (a.routineId) w.routineId = a.routineId
   return w
 }
@@ -183,6 +240,16 @@ export type Backup = {
 const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const isNum = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
 const isOpt = (x: unknown) => x === undefined || (isNum(x) && (x as number) >= 0)
+
+const isRest = (x: unknown) => isOpt(x) && (x === undefined || (Number.isInteger(x) && (x as number) <= MAX_REST))
+function validBlocks(blocks: unknown, items: Record<string, any>[]): boolean {
+  if (!items.every((it) => it.blockId === undefined || typeof it.blockId === 'string')) return false
+  if (blocks === undefined) return true
+  if (!Array.isArray(blocks)) return false
+  if (!blocks.every((b) => isObj(b) && typeof b.id === 'string' && b.id && typeof b.name === 'string' && (b.description === undefined || typeof b.description === 'string') && isRest(b.rest) && isRest(b.roundRest))) return false
+  const ids = new Set(blocks.map((b) => b.id))
+  return ids.size === blocks.length && items.every((it) => !ids.has(it.blockId) || it.sets.length <= MAX_ROUNDS)
+}
 
 /** Throws Error with a readable message if the text is not a valid backup. */
 export function validateBackup(text: string): Backup {
@@ -203,6 +270,7 @@ export function validateBackup(text: string): Backup {
     if (!isObj(r) || typeof r.id !== 'string' || typeof r.name !== 'string' || !isNum(r.order) || !Array.isArray(r.items)) throw bad('routine')
     for (const it of r.items) if (!isObj(it) || typeof it.exerciseId !== 'string' || !Array.isArray(it.sets)) throw bad('routine')
     for (const it of r.items) for (const s of it.sets) if (!isObj(s) || !isOpt(s.reps) || !isOpt(s.kg)) throw bad('routine')
+    if (!validBlocks(r.blocks, r.items)) throw bad('exercise block')
   }
   for (const w of d.workouts) {
     if (!isObj(w) || typeof w.id !== 'string' || !isNum(w.startedAt) || !isNum(w.endedAt) || typeof w.title !== 'string' || !Array.isArray(w.exercises))
@@ -211,6 +279,7 @@ export function validateBackup(text: string): Backup {
       if (!isObj(e) || typeof e.exerciseId !== 'string' || typeof e.name !== 'string' || !Array.isArray(e.sets)) throw bad('workout')
       for (const s of e.sets) if (!isObj(s) || !isNum(s.reps) || !isNum(s.kg) || s.reps < 0 || s.kg < 0) throw bad('workout')
     }
+    if (!validBlocks(w.blocks, w.exercises)) throw bad('exercise block')
   }
   if (d.schemaVersion === 1) d.photos = []
   if (!Array.isArray(d.photos)) throw new Error('Backup is missing data')
