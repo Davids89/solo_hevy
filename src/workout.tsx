@@ -1,8 +1,9 @@
+import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { clearActive, dbp, finishActive, getLive, getActive, getRow, putRow, saveActive, uid } from './db.ts'
-import { buildActive, cleanNum, collectLast, finishWorkout, fmtDuration, fmtKg, fmtLive, routineChanges, setCount, unticked, updateRoutine, volume, type Active, type Routine, type Workout as W } from './logic.ts'
+import { blockLabel, buildActive, cleanNum, collectLast, finishWorkout, fmtDuration, fmtKg, fmtLive, group, MAX_ROUNDS, routineChanges, setCount, unticked, updateRoutine, volume, type Active, type ASet, type Block, type Routine, type Workout as W } from './logic.ts'
 import { ExerciseHistory, NameLink, Picker, Thumb } from './exercises.tsx'
-import { EmptyState, Header, Icon, Menu, PillAction, RoundButton, Sheet, StatBlock, SwipeRow, selectAll } from './ui.tsx'
+import { BlockInfo, EmptyState, Header, Icon, Menu, PillAction, RoundButton, Sheet, StatBlock, SwipeRow, selectAll } from './ui.tsx'
 
 /** Sets of the most recent finished workout per exercise id. */
 export async function loadLast(ids: string[]) {
@@ -173,7 +174,89 @@ export function Workout() {
     location.hash = '#/history'
   }
 
-  const addBtn = <button class="pri" onClick={() => setPicking(true)}>+ Add Exercise</button>
+  type Ex = Active['exercises'][0] & { i: number } // with its place in a.exercises
+  const removeEx = (i: number) => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) }))
+  /** Changes the sets of every exercise of a block. */
+  const setRounds = (id: string, f: (sets: ASet[]) => ASet[]) =>
+    edit((a) => ({ ...a, exercises: a.exercises.map((e) => (e.blockId === id ? { ...e, sets: f(e.sets) } : e)) }))
+  const nextSet = (sets: ASet[]): ASet => ({ ...(sets[sets.length - 1] ?? { kg: '', reps: '' }), done: false })
+
+  /** Previous, kg, reps and tick of one set. */
+  const cells = (e: Ex, k: number, row: string) => {
+    const s = e.sets[k]
+    const p = last.get(e.exerciseId)?.[k]
+    return (
+      <>
+        <span class="wprev dim">{p ? `${p.kg} kg x ${p.reps}` : '-'}</span>
+        <input aria-label={`${row} kg`} placeholder="kg" inputMode="decimal" onFocus={selectAll} value={s.kg} onInput={(ev) => setSet(e.i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
+        <input aria-label={`${row} reps`} placeholder="reps" inputMode="numeric" onFocus={selectAll} value={s.reps} onInput={(ev) => setSet(e.i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
+        <button class="wck" aria-label={`${row} done`} aria-pressed={s.done} onClick={() => { setSet(e.i, k, { done: !s.done }); if (!s.done) say('') }}><Icon name="check" /></button>
+      </>
+    )
+  }
+  const nameLink = (e: Ex, label?: string) => <NameLink name={e.name} label={label} onClick={() => setHist({ id: e.exerciseId, name: e.name })} />
+
+  const blockCard = (b: Block, items: Ex[]) => {
+    const n = a.blocks!.indexOf(b)
+    const label = blockLabel(a.blocks!, n)
+    const over = `Block ${n + 1}`
+    const total = items[0].sets.length
+    const addId = `add-${b.id}`
+    // the same exercise twice in the block: "Bench Press (2)"
+    const names = items.map((e, j) => {
+      const nth = items.slice(0, j + 1).filter((x) => x.exerciseId === e.exerciseId).length
+      return nth > 1 ? `${e.name} (${nth})` : e.name
+    })
+    return (
+      <section class="card block" key={b.id} aria-label={label}>
+        <header class="bhead">
+          <div>
+            {label !== over && <span class="over">{over}</span>}
+            <h2>{label === over ? over : b.name}</h2>
+          </div>
+          <span class="x">x{total}<span class="sr"> {total === 1 ? 'round' : 'rounds'}</span></span>
+          <Menu label={`Options for ${label}`} items={items.map((e, j) => ({ label: `Remove ${names[j]}`, danger: true, onClick: () => {
+            removeEx(e.i)
+            if (items.length === 1) setTimeout(() => document.getElementById('add-exercise')?.focus()) // the block goes, and its menu with it
+          } }))} />
+        </header>
+        <BlockInfo block={b} count={items.length} />
+        <div class="wset bset whead dim"><span>PREVIOUS</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span></div>
+        {items[0].sets.map((_, k) => (
+          <Fragment key={k}>
+            {k > 0 && !!b.roundRest && <div class="rr">Rest {b.roundRest} s before round {k + 1}</div>}
+            <div class="rnd" role="group" aria-labelledby={`${b.id}-${k}`}>
+              <div class="rh">
+                <h3 id={`${b.id}-${k}`}>Round {k + 1} of {total}</h3>
+                {total > 1 && (
+                  <Menu label={`${label}, round ${k + 1} options`} items={[{
+                    label: `Delete round ${k + 1}`, danger: true,
+                    onClick: () => {
+                      setRounds(b.id, (sets) => sets.filter((_, m) => m !== k))
+                      setTimeout(() => document.getElementById(addId)?.focus()) // after the render: at the maximum the button was disabled
+                    },
+                  }]} />
+                )}
+              </div>
+              {items.map((e, j) => {
+                const row = `${label}, ${names[j]}, round ${k + 1}`
+                return <Fragment key={j}>
+                  {j > 0 && !!b.rest && <div class="rx">Rest {b.rest} s before the next exercise</div>}
+                  <div class="wx">
+                    <div class="wxn"><Thumb id={e.exerciseId} name={e.name} /><h4 class="wname">{nameLink(e, row)}</h4></div>
+                    <div class={`wset bset ${e.sets[k].done ? 'done' : ''}`}>{cells(e, k, row)}</div>
+                  </div>
+                </Fragment>
+              })}
+            </div>
+          </Fragment>
+        ))}
+        <button class="wadd ghost" id={addId} aria-label={`Add round to ${label}`} disabled={total >= MAX_ROUNDS} onClick={() => setRounds(b.id, (sets) => [...sets, nextSet(sets)])}>+ Add Round</button>
+      </section>
+    )
+  }
+
+  const addBtn = <button class="pri" id="add-exercise" onClick={() => setPicking(true)}>+ Add Exercise</button>
   const discardBtn = <button class="bad" onClick={discard}>Discard Workout</button>
 
   return (
@@ -197,32 +280,28 @@ export function Workout() {
           <div class="wacts col">{addBtn}{discardBtn}</div>
         </>
       )}
-      {a.exercises.map((e, i) => (
-        <div class="card" key={i}>
-          <header>
-            <Thumb id={e.exerciseId} name={e.name} />
-            <h2 class="wname"><NameLink name={e.name} onClick={() => setHist({ id: e.exerciseId, name: e.name })} /></h2>
-            <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => edit((a) => ({ ...a, exercises: a.exercises.filter((_, j) => j !== i) })), danger: true }]} />
-          </header>
-          <div class="wset whead dim"><span>SET</span><span>PREVIOUS</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span></div>
-          {e.sets.map((s, k) => {
-            const p = last.get(e.exerciseId)?.[k]
-            return (
-              <SwipeRow class={`wset ${s.done ? 'done' : ''}`} key={k} onDelete={() => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))}>
-                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => setEx(i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) })), danger: true }]} />
-                <span class="wprev dim">{p ? `${p.kg} kg x ${p.reps}` : '-'}</span>
-                <input aria-label={`Set ${k + 1} kg`} placeholder="kg" inputMode="decimal" onFocus={selectAll} value={s.kg} onInput={(ev) => setSet(i, k, { kg: cleanNum(ev.currentTarget.value, true) })} />
-                <input aria-label={`Set ${k + 1} reps`} placeholder="reps" inputMode="numeric" onFocus={selectAll} value={s.reps} onInput={(ev) => setSet(i, k, { reps: cleanNum(ev.currentTarget.value, false) })} />
-                <button class="wck" aria-label={`Set ${k + 1} done`} aria-pressed={s.done} onClick={() => { setSet(i, k, { done: !s.done }); if (!s.done) say('') }}><Icon name="check" /></button>
+      {group(a.exercises.map((e, i): Ex => ({ ...e, i })), a.blocks).map(({ block, items }) => {
+        if (block) return blockCard(block, items)
+        const e = items[0]
+        const delSet = (k: number) => setEx(e.i, (x) => ({ ...x, sets: x.sets.filter((_, m) => m !== k) }))
+        return (
+          <div class="card" key={e.i}>
+            <header>
+              <Thumb id={e.exerciseId} name={e.name} />
+              <h2 class="wname">{nameLink(e)}</h2>
+              <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => removeEx(e.i), danger: true }]} />
+            </header>
+            <div class="wset whead dim"><span>SET</span><span>PREVIOUS</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span></div>
+            {e.sets.map((s, k) => (
+              <SwipeRow class={`wset ${s.done ? 'done' : ''}`} key={k} onDelete={() => delSet(k)}>
+                <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => delSet(k), danger: true }]} />
+                {cells(e, k, `Set ${k + 1}`)}
               </SwipeRow>
-            )
-          })}
-          <button class="wadd ghost" onClick={() => setEx(i, (x) => {
-            const p = x.sets[x.sets.length - 1]
-            return { ...x, sets: [...x.sets, { kg: p?.kg ?? '', reps: p?.reps ?? '', done: false }] }
-          })}>+ Add Set</button>
-        </div>
-      ))}
+            ))}
+            <button class="wadd ghost" onClick={() => setEx(e.i, (x) => ({ ...x, sets: [...x.sets, nextSet(x.sets)] }))}>+ Add Set</button>
+          </div>
+        )
+      })}
       {a.exercises.length > 0 && <div class="wacts col">{addBtn}{discardBtn}</div>}
       {picking && (
         <Picker

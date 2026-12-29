@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
+import type { Block } from './logic.ts'
 
 const PATHS = {
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
@@ -62,6 +63,17 @@ export function StatBlock({ label, value }: { label: string; value: string | num
   return <span class="stat"><small>{label}</small><b>{value}</b></span>
 }
 
+/** Description and rests of a block, as text. `count` = its exercises: with one there is no rest between exercises. */
+export function BlockInfo({ block: b, count }: { block: Block; count: number }) {
+  return (
+    <>
+      {b.description && <p class="bdesc">{b.description}</p>}
+      {count > 1 && !!b.rest && <div class="dim">Rest between exercises: {b.rest} s</div>}
+      {!!b.roundRest && <div class="dim">Rest between rounds: {b.roundRest} s</div>}
+    </>
+  )
+}
+
 export function EmptyState({ title, text, action }: { title: string; text: string; action?: { label: string; onClick: () => void } }) {
   return (
     <div class="empty">
@@ -86,8 +98,10 @@ function useExit(open: boolean) {
   return open || shown
 }
 
+export type MenuItem = { label: string; onClick: () => void; danger?: boolean }
+
 /** Kebab button + list of actions. Escape / tap outside / Tab away closes; focus returns to the kebab on Escape and on pick. */
-export function Menu({ label = 'More', text, items }: { label?: string; text?: string; items: { label: string; onClick: () => void; danger?: boolean }[] }) {
+export function Menu({ label = 'More', text, items }: { label?: string; text?: string; items: MenuItem[] }) {
   const [open, setOpen] = useState(false)
   const shown = useExit(open)
   const root = useRef<HTMLDivElement>(null)

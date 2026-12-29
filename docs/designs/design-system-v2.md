@@ -80,6 +80,9 @@ Shadow: none on cards. Floating things only: tab bar `0 8px 24px rgba(0,0,0,.5)`
 - **Sheet / dialog**: mobile full screen `--bg`; desktop centred 560 px, radius 16, scrim `rgba(0,0,0,.6)`. Unchanged structure (T21).
 - **Banner**: `--warn-bg`/`--warn-fg`, 14 px. The "Add to Home Screen" banner is shown only when not standalone and is dismissible for the session (proposed, see questions).
 - **Empty state**: icon 40, title 17/600, one dim line, one primary action. Same as `EmptyState`.
+- **Textarea** (T40, new): same underline as inputs (1 px `--line-strong`, 2 px `--fg` on focus), 16 px, 3 rows, grows with its text (`field-sizing`), no resize handle.
+- **Block** (`.card.block`, T40, new): the card plus a 1 px `--line-strong` border (4.10:1 on `--surface`); `--bad` when invalid. Exercises inside are sections split by `--line` hairlines, never nested cards. Overline "Block N" 13/600 `--dim`.
+- **Rounds chip** (`.x`, T41, new): "x3", 14/600 tabular on `--surface-2`, radius 8, padding 2 8. Not interactive.
 
 ## 5. Motion
 

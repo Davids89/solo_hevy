@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exerciseHistory, fmtDay, routineChanges, unticked, updateRoutine, merge, photoPull, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary, errText, isNotFound, syncOverdue } from './logic.ts'
-import type { Active, Workout, Routine } from './logic.ts'
+import { blockLabel, group, resize, routineItems, validRest } from './logic.ts'
+import type { Active, Block, Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
   id, startedAt: t, endedAt: t + 1, title: 't', exercises: [{ exerciseId: exId, name: exId, sets: [{ reps, kg }] }],
@@ -314,4 +315,142 @@ test('sync overdue: only errors, after 24 h or before the first success', () => 
   assert.equal(syncOverdue('error', now - 3600e3, now), false)
   assert.equal(syncOverdue('offline', undefined, now), false) // offline never triggers it
   assert.equal(syncOverdue('idle', now - 5 * 864e5, now), false)
+})
+
+// ---- Exercise blocks (T40-T42) ----
+const X: Block = { id: 'x', name: 'Superset', description: 'one\ntwo', rest: 20, roundRest: 90 }
+const Y: Block = { id: 'y', name: 'Superset' }
+/** Routine from [exercise, sets, block?]. */
+const broutine = (blocks: Block[], ...l: [string, number, string?][]): Routine => ({
+  ...rout(), blocks, items: l.map(([exerciseId, n, blockId]) => ({ exerciseId, sets: Array(n).fill({ reps: 5 }), ...(blockId && { blockId }) })),
+})
+const ids = (l: { exerciseId: string; sets: unknown[]; blockId?: string }[]) => l.map((e) => [e.exerciseId, e.sets.length, e.blockId])
+/** Same workout with other rounds in a block. */
+const rounds = (a: Active, id: string, n: number): Active => ({ ...a, exercises: a.exercises.map((e) => (e.blockId === id ? { ...e, sets: resize(e.sets, n, () => ({ reps: '', kg: '', done: false })) } : e)) })
+const drop = (a: Active, ...at: number[]): Active => ({ ...a, exercises: a.exercises.filter((_, i) => !at.includes(i)) })
+const tick = (a: Active): Active => ({ ...a, exercises: a.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, done: true })) })) })
+
+test('blocks: missing block = loose, empty block ignored, every exercise once, highest set count wins', () => {
+  const r = broutine([X, Y], ['a', 2, 'x'], ['b', 1, 'gone'], ['c', 3, 'x'], ['a', 1])
+  assert.deepEqual(group(r.items, r.blocks).map((g) => [g.block?.id, g.items.map((i) => i.exerciseId)]), [['x', ['a', 'c']], [undefined, ['b']], [undefined, ['a']]])
+  assert.deepEqual(ids(routineItems(r)), [['a', 3, 'x'], ['c', 3, 'x'], ['b', 1, undefined], ['a', 1, undefined]])
+  assert.deepEqual(routineItems(r)[0].sets[2], {}) // filled with a blank set
+  assert.deepEqual(routineItems(rout(['a', 2])), rout(['a', 2]).items) // no blocks: as stored
+})
+
+test('block labels: name, repeated name, no name', () => {
+  const l = [Y, { name: ' ' }, X, { name: 'Block' }, { name: 'Core' }]
+  assert.deepEqual(l.map((_, i) => blockLabel(l, i)), ['Superset (block 1)', 'Block 2', 'Superset (block 3)', 'Block 4', 'Core'])
+})
+
+test('block start: order, rounds, prefill, copy of the blocks, base with the grouping', () => {
+  const r = broutine([X], ['a', 2], ['b', 3, 'x'], ['a', 3, 'x'], ['c', 1])
+  const a = buildActive(r, names, new Map([['b', [{ reps: 9, kg: 40 }]]]), 0, 'id')
+  assert.deepEqual(ids(a.exercises), [['a', 2, undefined], ['b', 3, 'x'], ['a', 3, 'x'], ['c', 1, undefined]])
+  assert.deepEqual(a.exercises[1].sets, Array(3).fill({ reps: '9', kg: '40', done: false }))
+  assert.deepEqual(a.blocks, [X])
+  assert.deepEqual(a.base, [['a', 2], ['b', 3, 'x'], ['a', 3, 'x'], ['c', 1]])
+  // exercises deleted from the library are skipped; a block left with none has no exercises, but keeps its number
+  const some = begin(broutine([X, Y], ['gone', 2, 'x'], ['b', 2, 'y'], ['gone', 2, 'y']))
+  assert.deepEqual([ids(some.exercises), some.blocks], [[['b', 2, 'y']], [X, Y]])
+  assert.equal('blocks' in begin(rout(['a', 1])), false)
+})
+
+test('block changes: one line per block, removed blocks, same exercise inside and outside', () => {
+  const r = broutine([X, Y], ['a', 2], ['a', 3, 'x'], ['b', 3, 'x'], ['c', 1, 'y'], ['b', 1])
+  const a = begin(r)
+  const ch = (w: Active, rt = r) => routineChanges(w, rt, names)
+  assert.deepEqual(ch(a), [])
+  assert.deepEqual(ch(rounds(rounds(a, 'x', 4), 'y', 2)), ['Superset (block 1): 3 to 4 rounds', 'Superset (block 2): 1 to 2 rounds'])
+  assert.deepEqual(ch(rounds(a, 'x', 1)), ['Superset (block 1): 3 to 1 round'])
+  assert.deepEqual(ch(drop(a, 1)), ['Removed: A']) // the one in the block, not the loose one
+  assert.deepEqual(ch(drop(rounds(a, 'x', 2), 1)), ['Removed: A', 'Superset (block 1): 3 to 2 rounds'])
+  assert.deepEqual(ch(drop(a, 1, 2)), ['Removed: A', 'Removed: B', 'Removed block: Superset (block 1)'])
+  const swapped = drop(a, 3)
+  swapped.exercises.push({ exerciseId: 'c', name: 'C', sets: [{ reps: '', kg: '', done: false }] })
+  assert.deepEqual(ch(swapped), ['Added: C (1 set)', 'Removed: C', 'Removed block: Superset (block 2)'])
+  // grouping changed since the start: no offer. Only texts or rests changed: the offer stays
+  const more = rounds(a, 'x', 4)
+  assert.deepEqual(ch(more, { ...r, blocks: [X] }), [])
+  assert.deepEqual(ch(more, { ...r, items: r.items.map((i, n) => (n === 4 ? { ...i, blockId: 'y' } : i)) }), [])
+  assert.deepEqual(ch(more, { ...r, blocks: [{ ...X, name: 'New', rest: 5 }, Y] }), ['Superset (block 1): 3 to 4 rounds'])
+  // stored with uneven sets: starts with the highest and that is not a change
+  const uneven = broutine([X], ['a', 3, 'x'], ['b', 1, 'x'])
+  assert.deepEqual(routineChanges(begin(uneven), uneven, names), [])
+})
+
+test('block update: new rounds and exercises, texts of the routine kept, empty blocks removed', () => {
+  const r = broutine([X, Y], ['a', 2], ['a', 3, 'x'], ['b', 3, 'x'], ['c', 1, 'y'])
+  const edited = { ...r, blocks: [{ ...X, name: 'New', rest: 5 }, Y] }
+  const u = updateRoutine(edited, drop(rounds(begin(r), 'x', 4), 1, 3), names)
+  assert.deepEqual(ids(u.items), [['a', 2, undefined], ['b', 4, 'x']])
+  assert.deepEqual(u.blocks, [{ ...X, name: 'New', rest: 5 }])
+  assert.equal('blocks' in updateRoutine(r, drop(begin(r), 1, 2, 3), names), false)
+  assert.deepEqual([r.name, r.order, r.id], [u.name, u.order, u.id])
+})
+
+test('block finish: own copy of used blocks, same volume, sets and history as without blocks', () => {
+  const r = broutine([X, Y], ['a', 2], ['a', 3, 'x'], ['b', 3, 'x'], ['c', 1, 'y'])
+  const a = begin(r)
+  const ticked = { ...a, exercises: a.exercises.map((e, i) => (i < 2 ? tick({ ...a, exercises: [e] }).exercises[0] : e)) }
+  const f = finishWorkout(ticked, 9)
+  assert.deepEqual([ids(f.exercises), f.blocks], [[['a', 2, undefined], ['a', 3, 'x']], [X]])
+  const plain = finishWorkout({ ...ticked, blocks: undefined, exercises: ticked.exercises.map(({ blockId, ...e }) => e) }, 9)
+  assert.equal('blocks' in plain, false)
+  assert.deepEqual([volume(f), setCount(f), exerciseHistory([f], 'a')], [volume(plain), setCount(plain), exerciseHistory([plain], 'a')])
+})
+
+test('workout started before blocks: old base still gets the offer and finishes the same', () => {
+  const r = rout(['a', 3], ['b', 2])
+  const old: Active = { ...now(begin(r), ['a', 4], ['b', 2]), base: [['a', 3], ['b', 2]] }
+  assert.deepEqual(routineChanges(old, r, names), ['A: 3 to 4 sets'])
+  assert.equal('blocks' in updateRoutine(r, old, names), false)
+  assert.deepEqual(routineChanges(old, { ...r, blocks: [X], items: r.items.map((i) => ({ ...i, blockId: 'x' })) }, names), []) // grouped since
+  assert.deepEqual(ids(finishWorkout(tick(old), 1).exercises), [['a', 4, undefined], ['b', 2, undefined]])
+})
+
+test('backup with blocks: kept as they are, invalid ones rejected', () => {
+  const r = broutine([X, Y], ['a', 3, 'x'], ['b', 1, 'gone'])
+  const wk: Workout = { ...w('1', 1, 'a', 1, 1), blocks: [X], exercises: [{ exerciseId: 'a', name: 'A', sets: [{ reps: 1, kg: 1 }], blockId: 'x' }] }
+  const file = (p: object) => JSON.stringify({ app: 'solo-hevy', schemaVersion: 2, exportedAt: '', exercises: [], routines: [r], workouts: [wk], photos: [], ...p })
+  const got = validateBackup(file({}))
+  assert.deepEqual([got.routines, got.workouts], [[r], [wk]])
+  const bad: unknown[] = [{}, 'x', [null], [{ ...X, id: 1 }], [{ ...X, name: 5 }], [{ ...X, description: 5 }], [{ ...X, rest: 601 }], [{ ...X, rest: -1 }], [{ ...X, rest: '20' }], [{ ...X, roundRest: 1.5 }], [X, X]]
+  for (const blocks of bad) {
+    assert.throws(() => validateBackup(file({ routines: [{ ...r, blocks }] })), /Invalid exercise block in backup/)
+    assert.throws(() => validateBackup(file({ workouts: [{ ...wk, blocks }] })), /Invalid exercise block in backup/)
+  }
+  assert.throws(() => validateBackup(file({ routines: [{ ...r, items: [{ ...r.items[0], blockId: 7 }] }] })), /exercise block/)
+  assert.throws(() => validateBackup(file({ routines: [broutine([X], ['a', 21, 'x'])] })), /exercise block/)
+})
+
+test('blocks with exercises deleted from the library: changes, update and finish', () => {
+  // one of the block deleted before the start: the rest works as usual and the update drops it, not listed (T38)
+  const part = broutine([X], ['a', 3, 'x'], ['gone', 3, 'x'])
+  const p = rounds(begin(part), 'x', 4)
+  assert.deepEqual(routineChanges(begin(part), part, names), [])
+  assert.deepEqual(routineChanges(p, part, names), ['Superset: 3 to 4 rounds'])
+  const u = updateRoutine(part, p, names)
+  assert.deepEqual([ids(u.items), u.blocks], [[['a', 4, 'x']], [X]])
+
+  // all of block x deleted: told when the update is offered, never the only reason for it
+  const all = broutine([X, Y], ['gone', 2, 'x'], ['b', 2, 'y'], ['c', 1])
+  const a = begin(all)
+  assert.deepEqual(routineChanges(a, all, names), [])
+  const more = rounds(a, 'y', 3)
+  assert.deepEqual(routineChanges(more, all, names), ['Superset (block 2): 2 to 3 rounds', 'Removed block: Superset (block 1)'])
+  const v = updateRoutine(all, more, names)
+  assert.deepEqual([ids(v.items), v.blocks], [[['b', 3, 'y'], ['c', 1, undefined]], [Y]])
+  const f = finishWorkout(tick(more), 1)
+  assert.deepEqual([ids(f.exercises), f.blocks], [ids(more.exercises), [Y]]) // the empty block is not saved
+
+  // deleted during the workout: no offer, and what was done is still saved in its block
+  const less = new Map([...names].filter(([id]) => id !== 'b'))
+  assert.deepEqual(routineChanges(more, all, less), [])
+  assert.deepEqual(finishWorkout(tick(more), 1).blocks, [Y])
+})
+
+test('rest field: empty or whole seconds from 0 to 600', () => {
+  for (const s of ['', '0', '30', ' 90 ', '600', '0600']) assert.ok(validRest(s), s)
+  for (const s of ['1.5', '1,5', '-5', '601', '1000', '1e2', '3 0', 'abc']) assert.ok(!validRest(s), s)
 })

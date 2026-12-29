@@ -40,7 +40,10 @@ kg only.
 
 ## MVP (core loop)
 1. Exercise library with custom exercises.
-2. Routines: create, edit, reorder and delete them, with no limit.
+2. Routines: create, edit, reorder and delete them, with no limit. Exercises can be
+   grouped in blocks (supersets, circuits or any other grouping) with a name, a
+   description, a rest between exercises, a rest between rounds and a number of
+   rounds. Blocks have no fixed types.
 3. Log a workout from a routine (sets x reps x weight), or start an empty one.
 4. Workout history.
 5. JSON backup export and import (includes my own photos), with a reminder to back up.
@@ -66,8 +69,9 @@ kg only.
   the home-screen app, so sign-in uses a 6-digit code typed into the app.
 
 ## Not now (maybe later)
-Charts and progress graphs, personal records, rest timer, supersets, lb units,
-set types, RPE, notes, plate calculator, body measurements, live real-time sync
+Charts and progress graphs, personal records, rest timer (a block shows its rests as
+text; nothing counts down or alerts), reusable blocks shared between routines, lb units,
+set types, RPE, exercise and workout notes, plate calculator, body measurements, live real-time sync
 (sync is on open, on reconnect and after edits), syncing the workout in progress,
 Google sign-in, smartwatch, exercise videos or GIFs, workout programs or folders, importing
 past workouts from a Hevy CSV export (dropped from the MVP).
