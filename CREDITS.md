@@ -38,3 +38,4 @@ CC-BY-SA images remain under the same CC-BY-SA license. Author "unknown" means w
 | Standing Calf Raise | clafal | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/622/view/) | resized |
 | Triceps Pushdown | unknown | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/805/view/) | resized |
 | Walking Lunge | Tyler Read ([www.ptpioneer.com](https://www.ptpioneer.com)) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dumbbell_lunges.jpg) | cropped and resized |
+| Kettlebell Thruster | [Taco fleur](https://commons.wikimedia.org/wiki/User:Taco_fleur) | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Kettlebell_Dead_Clean_Squat_Thruster_Snatch_Combo.webm) | two video frames side by side, cropped and resized |

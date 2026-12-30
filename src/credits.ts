@@ -249,5 +249,15 @@ export const CREDITS: { id: string; name: string; author: string; license: strin
     "source": "https://commons.wikimedia.org/wiki/File:Dumbbell_lunges.jpg",
     "site": "https://www.ptpioneer.com",
     "changes": "cropped and resized"
+  },
+  {
+    "id": "kettlebell-thruster",
+    "name": "Kettlebell Thruster",
+    "author": "Taco fleur",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Kettlebell_Dead_Clean_Squat_Thruster_Snatch_Combo.webm",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two video frames side by side, cropped and resized"
   }
 ]
