@@ -1,7 +1,8 @@
 import { openDB, type DBSchema } from 'idb'
 import { live, merge, photoPull, SCHEMA_VERSION, stamp, stripSync, tombstone, type Active, type Backup, type Exercise, type Routine, type Sync, type Workout } from './logic.ts'
 
-const BUILTINS: [string, string][] = [
+// To add one: append ['Name', 'Muscle', N] with N = the current DB_VERSION + 1 (existing devices get it on next open).
+const BUILTINS: [name: string, muscle: string, since?: number][] = [
   ['Bench Press', 'Chest'], ['Incline Bench Press', 'Chest'], ['Dumbbell Fly', 'Chest'], ['Push-Up', 'Chest'],
   ['Deadlift', 'Back'], ['Barbell Row', 'Back'], ['Pull-Up', 'Back'], ['Lat Pulldown', 'Back'], ['Seated Cable Row', 'Back'],
   ['Overhead Press', 'Shoulders'], ['Lateral Raise', 'Shoulders'], ['Face Pull', 'Shoulders'], ['Rear Delt Fly', 'Shoulders'],
@@ -10,7 +11,9 @@ const BUILTINS: [string, string][] = [
   ['Squat', 'Legs'], ['Front Squat', 'Legs'], ['Leg Press', 'Legs'], ['Lunge', 'Legs'], ['Leg Extension', 'Legs'],
   ['Romanian Deadlift', 'Hamstrings'], ['Leg Curl', 'Hamstrings'], ['Hip Thrust', 'Glutes'],
   ['Standing Calf Raise', 'Calves'], ['Plank', 'Core'], ['Crunch', 'Core'], ['Hanging Leg Raise', 'Core'],
+  ['Overhead Walking Lunge', 'Legs', 4],
 ]
+const DB_VERSION = Math.max(3, ...BUILTINS.map(([, , since = 1]) => since)) // 3 = last change to the stores
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Hamstrings', 'Glutes', 'Calves', 'Core', 'Other']
 
@@ -27,7 +30,7 @@ interface Schema extends DBSchema {
 export type PhotoRec = { dataUrl: string } & Sync
 type Store = 'exercises' | 'routines' | 'workouts' | 'photos'
 
-export const dbp = openDB<Schema>('solo-hevy', 3, {
+export const dbp = openDB<Schema>('solo-hevy', DB_VERSION, {
   async upgrade(db, old, _new, tx) {
     if (old < 1) {
       db.createObjectStore('exercises', { keyPath: 'id' })
@@ -37,7 +40,6 @@ export const dbp = openDB<Schema>('solo-hevy', 3, {
       w.createIndex('importKey', 'importKey', { unique: true }) // for the Hevy import (T7)
       db.createObjectStore('active') // single key: 'current'
       db.createObjectStore('meta')
-      for (const [name, muscle] of BUILTINS) tx.objectStore('exercises').put({ id: slug(name), name, muscle, builtin: true })
     }
     if (old < 2) db.createObjectStore('photos') // key = exerciseId
     tx.objectStore('meta').put(SCHEMA_VERSION, 'schemaVersion')
@@ -49,6 +51,12 @@ export const dbp = openDB<Schema>('solo-hevy', 3, {
           await c.update({ ...(typeof v === 'string' ? { dataUrl: v } : v), updatedAt: 0, deleted: false, dirty: true })
         }
       }
+    }
+    // Built-ins newer than this device, same stamps. A row that already has the id (edited, synced or deleted) is kept.
+    const ex = tx.objectStore('exercises')
+    for (const [name, muscle, since = 1] of BUILTINS) {
+      const id = slug(name)
+      if (old < since && !(await ex.getKey(id))) await ex.put({ id, name, muscle, builtin: true, updatedAt: 0, deleted: false, dirty: true })
     }
   },
 })
