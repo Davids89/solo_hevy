@@ -1,6 +1,7 @@
 # Image credits
 
-Exercise images in `public/exercises/` come from [wger](https://wger.de) (https://wger.de/api/v2/exerciseimage/).
+Exercise images in `public/exercises/` come from [wger](https://wger.de) (https://wger.de/api/v2/exerciseimage/),
+except where the Source column names another site.
 Each one was converted to WebP and resized to at most 400 px (adapted). Adapted
 CC-BY-SA images remain under the same CC-BY-SA license. Author "unknown" means wger lists no author.
 
@@ -36,3 +37,4 @@ CC-BY-SA images remain under the same CC-BY-SA license. Author "unknown" means w
 | Squat | Workout Guru | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/1801/view/) / [original](https://workoutguru.fit/exercises/barbell-full-squat-video-exercise-guide-tips-004312/) | resized |
 | Standing Calf Raise | clafal | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/622/view/) | resized |
 | Triceps Pushdown | unknown | [CC-BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [wger](https://wger.de/en/exercise/805/view/) | resized |
+| Walking Lunge | Tyler Read ([www.ptpioneer.com](https://www.ptpioneer.com)) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dumbbell_lunges.jpg) | cropped and resized |

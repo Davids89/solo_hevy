@@ -1,5 +1,5 @@
-// Generated from the wger API. Only ids listed here have a bundled image (public/exercises/<id>.webp).
-export const CREDITS: { id: string; name: string; author: string; license: string; licenseUrl: string; source: string }[] = [
+// From the wger API, except entries with their own `site`. Only ids listed here have a bundled image (public/exercises/<id>.webp).
+export const CREDITS: { id: string; name: string; author: string; license: string; licenseUrl: string; source: string; site?: string; changes?: string }[] = [
   {
     "id": "barbell-curl",
     "name": "Barbell Curl",
@@ -239,5 +239,15 @@ export const CREDITS: { id: string; name: string; author: string; license: strin
     "license": "CC-BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://wger.de/en/exercise/805/view/"
+  },
+  {
+    "id": "overhead-walking-lunge",
+    "name": "Walking Lunge",
+    "author": "Tyler Read",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Dumbbell_lunges.jpg",
+    "site": "https://www.ptpioneer.com",
+    "changes": "cropped and resized"
   }
 ]

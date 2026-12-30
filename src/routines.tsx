@@ -338,7 +338,7 @@ function Editor({ id }: { id: string }) {
           onCancel={() => setPicking(undefined)}
           onPick={(e) => {
             const b = blocks.find((x) => x.key === picking.block)
-            const it: DItem = { key: uid(), exerciseId: e.id, sets: resize([], b?.rounds ?? 3, blankSet) }
+            const it: DItem = { key: uid(), exerciseId: e.id, sets: resize([], b?.rounds ?? 1, blankSet) }
             if (b) setBlock(b.key, { items: [...b.items, it] })
             else setUnits([...d.units, it])
             setPicking(undefined)
