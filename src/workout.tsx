@@ -214,7 +214,7 @@ export function Workout() {
             {label !== over && <span class="over">{over}</span>}
             <h2>{label === over ? over : b.name}</h2>
           </div>
-          <span class="x">x{total}<span class="sr"> {total === 1 ? 'round' : 'rounds'}</span></span>
+          {!b.minutes && <span class="x">x{total}<span class="sr"> {total === 1 ? 'round' : 'rounds'}</span></span>}
           <Menu label={`Options for ${label}`} items={items.map((e, j) => ({ label: `Remove ${names[j]}`, danger: true, onClick: () => {
             removeEx(e.i)
             if (items.length === 1) setTimeout(() => document.getElementById('add-exercise')?.focus()) // the block goes, and its menu with it
@@ -227,7 +227,7 @@ export function Workout() {
             {k > 0 && !!b.roundRest && <div class="rr">Rest {b.roundRest} s before round {k + 1}</div>}
             <div class="rnd" role="group" aria-labelledby={`${b.id}-${k}`}>
               <div class="rh">
-                <h3 id={`${b.id}-${k}`}>Round {k + 1} of {total}</h3>
+                <h3 id={`${b.id}-${k}`}>Round {k + 1}{!b.minutes && ` of ${total}`}</h3>
                 {total > 1 && (
                   <Menu label={`${label}, round ${k + 1} options`} items={[{
                     label: `Delete round ${k + 1}`, danger: true,

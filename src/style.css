@@ -231,6 +231,7 @@ input.bname { font-size:17px; font-weight:700 }
 .bdesc { margin:0 0 var(--s2); font-size:14px; white-space:pre-wrap; overflow-wrap:anywhere }
 .bfield { display:flex; align-items:center; justify-content:space-between; gap:var(--s3); min-height:48px; font-size:14px }
 .bfield input, .bfield select { width:72px; flex:none; text-align:center; font-size:16px }
+.bfield select.goal { width:104px }
 .berr { font-size:14px; margin:var(--s1) 0 }
 .bex { border-top:1px solid var(--line); margin-top:var(--s3); padding-top:var(--s2) }
 .card .bex h3 { flex:1; min-width:0; margin:0 }

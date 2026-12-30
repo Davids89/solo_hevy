@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exerciseHistory, fmtDay, routineChanges, unticked, updateRoutine, merge, photoPull, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary, errText, isNotFound, syncOverdue } from './logic.ts'
-import { blockLabel, group, resize, routineItems, validRest } from './logic.ts'
+import { blockLabel, group, resize, routineItems, validMinutes, validRest } from './logic.ts'
 import type { Active, Block, Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
@@ -320,6 +320,7 @@ test('sync overdue: only errors, after 24 h or before the first success', () => 
 // ---- Exercise blocks (T40-T42) ----
 const X: Block = { id: 'x', name: 'Superset', description: 'one\ntwo', rest: 20, roundRest: 90 }
 const Y: Block = { id: 'y', name: 'Superset' }
+const T: Block = { id: 't', name: 'AMRAP', minutes: 12 }
 /** Routine from [exercise, sets, block?]. */
 const broutine = (blocks: Block[], ...l: [string, number, string?][]): Routine => ({
   ...rout(), blocks, items: l.map(([exerciseId, n, blockId]) => ({ exerciseId, sets: Array(n).fill({ reps: 5 }), ...(blockId && { blockId }) })),
@@ -422,6 +423,61 @@ test('backup with blocks: kept as they are, invalid ones rejected', () => {
   }
   assert.throws(() => validateBackup(file({ routines: [{ ...r, items: [{ ...r.items[0], blockId: 7 }] }] })), /exercise block/)
   assert.throws(() => validateBackup(file({ routines: [broutine([X], ['a', 21, 'x'])] })), /exercise block/)
+})
+
+test('time block: one set per exercise whatever is stored, starts with one round', () => {
+  const r = broutine([T, Y], ['a', 4, 't'], ['b', 2, 't'], ['c', 3, 'y'])
+  assert.deepEqual(ids(routineItems(r)), [['a', 1, 't'], ['b', 1, 't'], ['c', 3, 'y']])
+  const a = buildActive(r, names, new Map([['b', [{ reps: 9, kg: 40 }, { reps: 8, kg: 40 }]]]), 0, 'id')
+  assert.deepEqual(ids(a.exercises), [['a', 1, 't'], ['b', 1, 't'], ['c', 3, 'y']])
+  assert.deepEqual(a.exercises[1].sets, [{ reps: '9', kg: '40', done: false }])
+  assert.deepEqual([a.blocks, a.base], [[T, Y], [['a', 1, 't'], ['b', 1, 't'], ['c', 3, 'y']]])
+  assert.deepEqual(routineChanges(a, r, names), [])
+})
+
+test('time block changes: its rounds are never offered, another change is, goal or minutes edited meanwhile', () => {
+  const r = broutine([T, Y], ['a', 1, 't'], ['b', 1, 't'], ['c', 1, 'y'])
+  const ch = (a: Active, rt = r) => routineChanges(a, rt, names)
+  const five = rounds(begin(r), 't', 5)
+  assert.deepEqual(ch(five), [])
+  assert.deepEqual(ch(drop(five, 1)), ['Removed: B'])
+  assert.deepEqual(ch(drop(five, 0, 1)), ['Removed: A', 'Removed: B', 'Removed block: AMRAP'])
+  const more = rounds(five, 'y', 2)
+  assert.deepEqual(ch(more), ['Superset: 1 to 2 rounds'])
+  // the update keeps the routine's current minutes and round 1
+  const edited = { ...r, blocks: [{ ...T, minutes: 20 }, Y] }
+  assert.deepEqual(ch(more, edited), ['Superset: 1 to 2 rounds'])
+  more.exercises[0].sets[0] = { reps: '7', kg: '30', done: true }
+  const u = updateRoutine(edited, more, names)
+  assert.deepEqual([ids(u.items), u.blocks], [[['a', 1, 't'], ['b', 1, 't'], ['c', 2, 'y']], [{ ...T, minutes: 20 }, Y]])
+  assert.deepEqual(u.items[0].sets, [{ reps: 7, kg: 30 }])
+  // goal changed since the start: no offer, though with 1 round everything else is equal
+  const { minutes, ...asRounds } = T
+  assert.deepEqual(ch(more, { ...r, blocks: [asRounds, Y] }), [])
+  assert.deepEqual(ch(more, { ...r, blocks: [T, { ...Y, minutes: 5 }] }), [])
+})
+
+test('time block finish: keeps its time and every ticked set', () => {
+  const f = finishWorkout(tick(rounds(begin(broutine([T], ['a', 1, 't'], ['b', 1, 't'])), 't', 5)), 9)
+  assert.deepEqual([ids(f.exercises), f.blocks, setCount(f)], [[['a', 5, 't'], ['b', 5, 't']], [T], 10])
+})
+
+test('time field: whole minutes from 1 to 120', () => {
+  assert.ok(['1', ' 12 ', '120'].every(validMinutes))
+  assert.ok(!['', ' ', '0', '121', '1.5', '-1', '1e1', 'x'].some(validMinutes))
+})
+
+test('backup with a time block: time kept, invalid ones rejected', () => {
+  const r = broutine([T], ['a', 1, 't'])
+  const wk: Workout = { ...w('1', 1, 'a', 1, 1), blocks: [T], exercises: [{ exerciseId: 'a', name: 'A', sets: [{ reps: 1, kg: 1 }], blockId: 't' }] }
+  const file = (p: object) => JSON.stringify({ app: 'solo-hevy', schemaVersion: 2, exportedAt: '', exercises: [], routines: [r], workouts: [wk], photos: [], ...p })
+  const got = validateBackup(file({}))
+  assert.deepEqual([got.routines, got.workouts], [[r], [wk]])
+  for (const minutes of [0, 121, -1, 1.5, '12', null]) {
+    const blocks = [{ ...T, minutes }]
+    assert.throws(() => validateBackup(file({ routines: [{ ...r, blocks }] })), /Invalid exercise block in backup/)
+    assert.throws(() => validateBackup(file({ workouts: [{ ...wk, blocks }] })), /Invalid exercise block in backup/)
+  }
 })
 
 test('blocks with exercises deleted from the library: changes, update and finish', () => {
