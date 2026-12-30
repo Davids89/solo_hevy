@@ -11,9 +11,9 @@ const BUILTINS: [name: string, muscle: string, since?: number][] = [
   ['Squat', 'Legs'], ['Front Squat', 'Legs'], ['Leg Press', 'Legs'], ['Lunge', 'Legs'], ['Leg Extension', 'Legs'],
   ['Romanian Deadlift', 'Hamstrings'], ['Leg Curl', 'Hamstrings'], ['Hip Thrust', 'Glutes'],
   ['Standing Calf Raise', 'Calves'], ['Plank', 'Core'], ['Crunch', 'Core'], ['Hanging Leg Raise', 'Core'],
-  ['Overhead Walking Lunge', 'Legs', 4],
+  ['Overhead Walking Lunge', 'Legs', 4], // shown as 'Walking Lunge': the upgrade to 5 renames it; this name still gives its id
 ]
-const DB_VERSION = Math.max(3, ...BUILTINS.map(([, , since = 1]) => since)) // 3 = last change to the stores
+const DB_VERSION = Math.max(5, ...BUILTINS.map(([, , since = 1]) => since)) // 5 = last hand-written upgrade step
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Hamstrings', 'Glutes', 'Calves', 'Core', 'Other']
 
@@ -57,6 +57,11 @@ export const dbp = openDB<Schema>('solo-hevy', DB_VERSION, {
     for (const [name, muscle, since = 1] of BUILTINS) {
       const id = slug(name)
       if (old < since && !(await ex.getKey(id))) await ex.put({ id, name, muscle, builtin: true, updatedAt: 0, deleted: false, dirty: true })
+    }
+    if (old < 5) {
+      // Rename, also for the row just added. updatedAt + 1: beats the cloud copy with the old name, loses to any real edit or delete.
+      const r = await ex.get('overhead-walking-lunge')
+      if (r && !r.deleted && r.name === 'Overhead Walking Lunge') await ex.put({ ...r, name: 'Walking Lunge', updatedAt: (r.updatedAt ?? 0) + 1, dirty: true })
     }
   },
 })

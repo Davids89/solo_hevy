@@ -77,7 +77,7 @@ Google sign-in, smartwatch, exercise videos or GIFs, workout programs or folders
 past workouts from a Hevy CSV export (dropped from the MVP).
 
 ## Exercise images
-Built-in exercises show a bundled image (from wger.de, CC-BY-SA, resized) that also
+Built-in exercises show a bundled image (most from wger.de, CC-BY-SA, resized) that also
 works offline. Credits live in `CREDITS.md` and in Settings, "Image credits".
 
 My own photo: any exercise (built-in or custom) can get a photo from the Exercises

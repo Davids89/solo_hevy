@@ -86,10 +86,10 @@ export function Settings() {
       </div>
       <div class="card">
         <h2>Image credits</h2>
-        <p class="dim">Exercise images from wger.de, resized (adapted) and shared under the same license.</p>
+        <p class="dim">Exercise images from wger.de unless another site is named, adapted and shared under the same license.</p>
         {CREDITS.map((c) => (
           <p class="dim" key={c.id}>
-            {c.name}: {c.author}, <a href={c.licenseUrl}>{c.license}</a>, <a href={c.source}>source</a>, resized
+            {c.name}: {c.author}{c.site && <> (<a href={c.site}>{new URL(c.site).host}</a>)</>}, <a href={c.licenseUrl}>{c.license}</a>, <a href={c.source}>source</a>, {c.changes ?? 'resized'}
           </p>
         ))}
       </div>
