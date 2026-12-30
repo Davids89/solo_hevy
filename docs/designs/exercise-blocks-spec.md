@@ -4,7 +4,7 @@ Mockup: `docs/designs/exercise-blocks.html` (loads the real `src/style.css`; the
 `<style>` are the only CSS to add). Baseline: the shipped app. Dark only. No new token, route or
 dependency. A block has no type: "Superset" is only a name the user types.
 
-A routine can group exercises in a block that is repeated N rounds, so supersets and circuits can be
+A routine can group exercises in a block that is repeated N rounds, or for a set time (T44), so supersets and circuits can be
 planned and followed round by round.
 
 ## 1. The block
@@ -23,11 +23,13 @@ Fields:
 |---|---|---|
 | Name | `input.bname` (17/700), placeholder "Block name" | `maxlength=60`; blank saves as "Block" |
 | Description | `textarea rows=3`, placeholder "Description (optional)" | `maxlength=500`, line breaks kept |
-| Rounds | native `select`, 1 to 20, label "Rounds" | new block: 3 |
+| Goal | native `select.goal` (104 px wide), label "Goal": "Rounds" or "Time" | new block: Rounds |
+| Rounds (Goal = Rounds) | native `select`, 1 to 20, label "Rounds" | new block: 1 |
+| Time (min) (Goal = Time) | `input inputmode=numeric`, placeholder "min"; dim text under it: "You add rounds during the workout." | a whole number from 1 to 120; anything else is refused on Save |
 | Rest between exercises (s) | `input inputmode=numeric`, placeholder "0" | empty or a whole number from 0 to 600; anything else is kept as typed and refused on Save |
 | Rest between rounds (s) | same | same |
 
-Each of the last three is a `label.bfield` row: text left, 72 px control right, 48 px high. Empty or 0
+Each row from Goal down is a `label.bfield`: text left, 72 px control right, 48 px high. Empty or 0
 rest is not shown outside the editor. Exercise rest is also hidden outside the editor while the block
 has one exercise.
 
@@ -36,9 +38,9 @@ has one exercise.
 Order: routine title, then loose cards and block cards in routine order, then the existing
 `.wacts.col`: **Add exercise** (`.pri`, adds a loose exercise) and **Add block** (default button).
 
-**Add block** appends an empty block (3 rounds), scrolls to it and focuses its name.
+**Add block** appends an empty block (1 round), scrolls to it and focuses its name.
 
-Block card, top to bottom: header (overline + name, kebab), description, Rounds, both rests, exercises,
+Block card, top to bottom: header (overline + name, kebab), description, Goal, Rounds or Time, both rests, exercises,
 **+ Add exercise to block** (`.wadd.ghost`, opens the existing Picker; `aria-label="Add exercise to <label>"`).
 
 Exercise inside a block: thumb 40, name (history link), kebab; the "from your last workout" note and
@@ -60,11 +62,14 @@ Menus (`Menu`, destructive items `danger`):
 - Ungroup: exercises stay in place as loose ones with their sets. No confirm (Cancel restores).
 - Delete block: `confirm('Delete <label> and its 2 exercises?')` ("1 exercise"; empty: "Delete <label>?").
 - Changing Rounds adds blank sets at the end or removes the last ones.
+- Changing Goal leaves one round (the first row of each exercise) and keeps focus on the select. A time
+  block always has one row per exercise. A typed time is kept while hidden, but saved only with Goal = Time.
 
 Save: the existing title rule, plus
 - Empty block: the block's border turns `--bad`, `.err.berr role=alert` "Add an exercise or delete this
   block." above its add button.
 - Rest that is not a whole number from 0 to 600: "Use 0 to 600 seconds." under that field, `aria-invalid`, `aria-describedby`.
+- Time that is not a whole number from 1 to 120: "Use 1 to 120 minutes.", the same way. Not checked while hidden.
 - Nothing is saved; scroll to and focus the first problem. Errors clear as soon as they are fixed.
 
 ## 3. Workout
@@ -73,6 +78,9 @@ The block card: header (overline, name, "x3" chip, kebab), description, rest lin
 (PREVIOUS / KG / REPS / tick), rounds, **+ Add Round** (`.wadd.ghost`).
 
 Header rest lines (14 `--dim`): "Rest between exercises: 20 s", "Rest between rounds: 90 s".
+
+**Time block:** "Time: 12 min" comes before the rest lines, in the same style. No "x3" chip, headings are
+"Round 2" without "of N", and it starts with one round. The rest is the same. Text only: no countdown.
 
 **Round** (`role=group`, named by its heading):
 - Head: `h3` "Round 2 of 3" (14/600) and a kebab `<label>, round 2 options` with **Delete round 2**. No kebab
@@ -109,11 +117,13 @@ exercises only), then blocks:
 
 No per-exercise "sets" line for block exercises. The "sets not ticked" list is unchanged. Updating the
 routine keeps each block's name, description and rests, and takes the workout's rounds and exercises.
+The rounds done in a time block are never listed as a change; updating keeps its time and one set per
+exercise (round 1). No offer if a block changed between rounds and time after the workout started.
 
 ## 5. Finished workout detail
 
-The block is the same outlined card: overline "Block" (no number), name, description, rest lines (as in
-the workout header), then each exercise as a section with its saved sets (`.wset.rset`, editable as
+The block is the same outlined card: overline "Block" (no number), name, description, time and rest
+lines (as in the workout header), then each exercise as a section with its saved sets (`.wset.rset`, editable as
 today). The number column is the set number of that exercise, as for loose ones; there are no round
 headings. A block with no saved set is not shown.
 
@@ -155,8 +165,9 @@ headings. A block with no saved set is not shown.
 - [ ] Every move, move in/out, ungroup and delete works from a menu with the wording of section 2, by
       keyboard, without drag and drop.
 - [ ] With two blocks named "Superset", menu items and finish lines say "(block 1)" / "(block 2)".
-- [ ] Saving an empty block or a rest over 600 saves nothing and shows the message at that block, focused.
-- [ ] In a workout, a block of A and B with 3 rounds shows A, B, A, B, A, B under "Round n of 3".
+- [ ] Saving an empty block, a rest over 600 or a time block without a valid time saves nothing and shows the message at that block, focused.
+- [ ] In a workout, a block of A and B with 3 rounds shows A, B, A, B, A, B under "Round n of 3"
+      ("Round n" in a time block).
 - [ ] Exercise rest appears between exercises only; round rest after every round but the last; with one
       exercise no exercise rest is shown. No timer, sound or alert.
 - [ ] Any round can be deleted except the only one; + Add Round copies the previous round, unticked.

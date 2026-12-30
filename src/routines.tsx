@@ -1,7 +1,7 @@
 import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { delRow, getLive, getRow, putRow, uid } from './db.ts'
-import { blockLabel, cleanNum, group, MAX_REST, MAX_ROUNDS, prefill, resize, roundsOf, routineItems, toNum, validRest, type Block, type Routine, type RoutineItem, type WSet } from './logic.ts'
+import { blockLabel, cleanNum, group, MAX_MINUTES, MAX_REST, MAX_ROUNDS, prefill, resize, roundsOf, routineItems, toNum, validMinutes, validRest, type Block, type Routine, type RoutineItem, type WSet } from './logic.ts'
 import { ExerciseHistory, NameLink, Picker, Thumb, useExercises } from './exercises.tsx'
 import { loadLast, startWorkout } from './workout.tsx'
 import { EmptyState, Header, Icon, Menu, Sheet, SwipeRow, selectAll, type MenuItem } from './ui.tsx'
@@ -59,7 +59,8 @@ function List() {
 // Edits are kept in local state and saved with the Save button.
 // `key` is stable, so a moved card keeps its DOM (and its focus); for a block it is its id.
 type DItem = { key: string; exerciseId: string; sets: { reps: string; kg: string }[] }
-type DBlock = { key: string; name: string; description: string; rest: string; roundRest: string; rounds: number; items: DItem[] }
+// A time block (`timed`) has 1 round; `minutes` is kept while Goal is Rounds, but not saved.
+type DBlock = { key: string; name: string; description: string; rest: string; roundRest: string; timed: boolean; minutes: string; rounds: number; items: DItem[] }
 type Unit = DItem | DBlock
 type Draft = { name: string; units: Unit[] }
 const isBlock = (u: Unit): u is DBlock => 'items' in u
@@ -71,7 +72,7 @@ function toDraft(r: Routine): Draft {
   return {
     name: r.name,
     units: group(routineItems(r), r.blocks).map(({ block: b, items }) => (b ? {
-      key: b.id, name: b.name, description: b.description ?? '', rest: String(b.rest ?? ''), roundRest: String(b.roundRest ?? ''), rounds: roundsOf(items), items: items.map(item),
+      key: b.id, name: b.name, description: b.description ?? '', rest: String(b.rest ?? ''), roundRest: String(b.roundRest ?? ''), timed: !!b.minutes, minutes: String(b.minutes ?? ''), rounds: roundsOf(items), items: items.map(item),
     } : item(items[0]))),
   }
 }
@@ -79,7 +80,7 @@ function fromDraft(d: Draft): Pick<Routine, 'items' | 'blocks'> {
   const item = (it: DItem): RoutineItem => ({ exerciseId: it.exerciseId, sets: it.sets.map((s) => ({ reps: toNum(s.reps), kg: toNum(s.kg) })) })
   const items = d.units.flatMap((u) => (isBlock(u) ? u.items.map((it) => ({ ...item(it), blockId: u.key })) : item(u)))
   const blocks = d.units.filter(isBlock).map((b): Block => ({
-    id: b.key, name: b.name.trim() || 'Block', description: b.description.trim() ? b.description : undefined, rest: toNum(b.rest), roundRest: toNum(b.roundRest),
+    id: b.key, name: b.name.trim() || 'Block', description: b.description.trim() ? b.description : undefined, rest: toNum(b.rest), roundRest: toNum(b.roundRest), ...(b.timed && { minutes: toNum(b.minutes) }),
   }))
   return blocks.length ? { items, blocks } : { items }
 }
@@ -106,6 +107,7 @@ function Editor({ id }: { id: string }) {
   const blocks = d.units.filter(isBlock)
   const label = (b: DBlock) => blockLabel(blocks, blocks.indexOf(b))
   const problems = blocks.flatMap((b) => [
+    ...(b.timed && !validMinutes(b.minutes) ? [`${b.key}-minutes`] : []),
     ...RESTS.filter(([f]) => !validRest(b[f])).map(([f]) => `${b.key}-${f}`),
     ...(b.items.length ? [] : [`${b.key}-empty`]),
   ])
@@ -155,7 +157,7 @@ function Editor({ id }: { id: string }) {
   }
   const newBlock = () => {
     const key = uid()
-    setUnits([...d.units, { key, name: '', description: '', rest: '', roundRest: '', rounds: 3, items: [] }])
+    setUnits([...d.units, { key, name: '', description: '', rest: '', roundRest: '', timed: false, minutes: '', rounds: 1, items: [] }])
     afterRender(() => {
       const el = document.getElementById(key)
       el?.scrollIntoView({ block: 'center' })
@@ -203,7 +205,7 @@ function Editor({ id }: { id: string }) {
     if (problems.length) {
       setTried(problems)
       return afterRender(() => {
-        // first problem in page order: a rest field, or the add button of an empty block
+        // first problem in page order: a time or rest field, or the add button of an empty block
         const el = document.querySelector<HTMLElement>('.block [aria-invalid], .block.invalid > .wadd')
         el?.scrollIntoView({ block: 'center' })
         el?.focus({ preventScroll: true })
@@ -274,6 +276,21 @@ function Editor({ id }: { id: string }) {
   const blockCard = (b: DBlock, i: number) => {
     const title = `Block ${blocks.indexOf(b) + 1}`
     const empty = shown(`${b.key}-empty`)
+    const setRounds = (rounds: number, p: Partial<DBlock> = {}) =>
+      setBlock(b.key, { ...p, rounds, items: b.items.map((it) => ({ ...it, sets: resize(it.sets, rounds, blankSet) })) })
+    const numField = (f: 'minutes' | 'rest' | 'roundRest', text: string, placeholder: string, error: string) => {
+      const err = `${b.key}-${f}`
+      const bad = shown(err)
+      return (
+        <Fragment key={f}>
+          <label class="bfield">
+            <span>{text}</span>
+            <input inputMode="numeric" placeholder={placeholder} onFocus={selectAll} value={b[f]} aria-invalid={bad || undefined} aria-describedby={bad ? err : undefined} onInput={(e) => setBlock(b.key, { [f]: e.currentTarget.value })} />
+          </label>
+          {bad && <div class="err berr" id={err} role="alert">{error}</div>}
+        </Fragment>
+      )
+    }
     return (
       <section class={'card block' + (empty ? ' invalid' : '')} key={b.key} id={b.key} aria-label={title}>
         <header class="bhead">
@@ -285,27 +302,26 @@ function Editor({ id }: { id: string }) {
         </header>
         <textarea aria-label={`${title} description`} placeholder="Description (optional)" rows={3} maxLength={500} value={b.description} onInput={(e) => setBlock(b.key, { description: e.currentTarget.value })} />
         <label class="bfield">
-          <span>Rounds</span>
-          <select value={b.rounds} onChange={(e) => {
-            const rounds = Number(e.currentTarget.value)
-            setBlock(b.key, { rounds, items: b.items.map((it) => ({ ...it, sets: resize(it.sets, rounds, blankSet) })) })
-          }}>
-            {Array.from({ length: MAX_ROUNDS }, (_, n) => <option key={n} value={n + 1}>{n + 1}</option>)}
+          <span>Goal</span>
+          <select class="goal" value={b.timed ? 'time' : 'rounds'} onChange={(e) => setRounds(1, { timed: e.currentTarget.value === 'time' })}>
+            <option value="rounds">Rounds</option>
+            <option value="time">Time</option>
           </select>
         </label>
-        {RESTS.map(([f, text]) => {
-          const err = `${b.key}-${f}`
-          const bad = shown(err)
-          return (
-            <Fragment key={f}>
-              <label class="bfield">
-                <span>{text}</span>
-                <input inputMode="numeric" placeholder="0" onFocus={selectAll} value={b[f]} aria-invalid={bad || undefined} aria-describedby={bad ? err : undefined} onInput={(e) => setBlock(b.key, { [f]: e.currentTarget.value })} />
-              </label>
-              {bad && <div class="err berr" id={err} role="alert">Use 0 to {MAX_REST} seconds.</div>}
-            </Fragment>
-          )
-        })}
+        {b.timed ? (
+          <>
+            {numField('minutes', 'Time (min)', 'min', `Use 1 to ${MAX_MINUTES} minutes.`)}
+            <div class="dim">You add rounds during the workout.</div>
+          </>
+        ) : (
+          <label class="bfield">
+            <span>Rounds</span>
+            <select value={b.rounds} onChange={(e) => setRounds(Number(e.currentTarget.value))}>
+              {Array.from({ length: MAX_ROUNDS }, (_, n) => <option key={n} value={n + 1}>{n + 1}</option>)}
+            </select>
+          </label>
+        )}
+        {RESTS.map(([f, text]) => numField(f, text, '0', `Use 0 to ${MAX_REST} seconds.`))}
         {b.items.map((it, j) => exercise(it, blockItemMenu(b, it, j), label(b)))}
         {!b.items.length && <p class="dim bex">No exercises yet.</p>}
         {empty && <div class="err berr" id={`${b.key}-empty`} role="alert">Add an exercise or delete this block.</div>}

@@ -63,11 +63,12 @@ export function StatBlock({ label, value }: { label: string; value: string | num
   return <span class="stat"><small>{label}</small><b>{value}</b></span>
 }
 
-/** Description and rests of a block, as text. `count` = its exercises: with one there is no rest between exercises. */
+/** Description, time and rests of a block, as text. `count` = its exercises: with one there is no rest between exercises. */
 export function BlockInfo({ block: b, count }: { block: Block; count: number }) {
   return (
     <>
       {b.description && <p class="bdesc">{b.description}</p>}
+      {!!b.minutes && <div class="dim">Time: {b.minutes} min</div>}
       {count > 1 && !!b.rest && <div class="dim">Rest between exercises: {b.rest} s</div>}
       {!!b.roundRest && <div class="dim">Rest between rounds: {b.roundRest} s</div>}
     </>

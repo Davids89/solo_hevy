@@ -1507,3 +1507,140 @@ workout, blocks on routine or Home cards.
   saved sets. No round headings.
 - [ ] Editing kg / reps and saving keeps the blocks. Later routine edits do not change the workout.
   Workouts without blocks look as before.
+
+---
+
+# Blocks by time (T43-T44)
+
+Source: owner's request (2026-12-30). Builds on T40-T42 and `docs/designs/exercise-blocks-spec.md`.
+No mockup: only existing controls and styles. Order: T43, T44.
+Status: approved by the owner (2026-12-30).
+
+---
+
+## T43. Start new blocks with one round
+
+**Problem:** A new block has 3 rounds, so every exercise added to it gets 3 rows I may not want.
+**Goal:** A new block starts with 1 round, like loose exercises, which already start with 1 set.
+**Priority:** P1
+
+### Acceptance criteria
+- [ ] Given the routine editor, when I tap Add block, then Rounds shows 1, and each exercise I pick
+  from its add button gets one row.
+- [ ] Given a new block, when I move a loose exercise with 3 sets into it, then it keeps only the first
+  (existing T40 rule).
+- [ ] Given a saved block with 3 rounds, then it opens, starts and saves with 3 rounds as before.
+- [ ] Rounds can still be set from 1 to 20.
+- [ ] `docs/designs/exercise-blocks-spec.md` says "new block: 1" (section 1) and "1 round" (section 2,
+  Add block).
+- [ ] `npm test` and `npm run build` pass.
+
+### Out of scope
+- Changing blocks already saved.
+
+### Notes
+- `newBlock` in `src/routines.tsx` (`rounds: 3`). Replaces "with 3 rounds" in the first criterion of T40.
+
+---
+
+## T44. Set a block by time instead of rounds
+
+**Problem:** Some blocks are done for a set time (12 minutes, as many rounds as possible), but a block
+only accepts a fixed number of rounds.
+**Goal:** Choose rounds or a total time for each block, and in a time block log the rounds actually done.
+**Priority:** P1
+
+### Data
+- One new optional field, `Block.minutes`: whole number, 1 to 120. Present = time block; missing =
+  rounds block, as today. It is per block, not per exercise.
+- In a routine, a time block always counts as one set per exercise, whatever is stored (an older app
+  version can store more). Do this once, in `routineItems` (`src/logic.ts`), which the editor, the start
+  of a workout and the change detection already use.
+- No migration, and no new table, IndexedDB version, backup `schemaVersion`, route or dependency.
+
+### Acceptance criteria
+
+**Editor**
+- [ ] Given a block, then under the description, where Rounds is today, there is a row "Goal": a native
+  `select` with "Rounds" and "Time". New and existing blocks show "Rounds". The full word is readable
+  at 320 px.
+- [ ] Given Goal = Rounds, then the next row is "Rounds", as today. Given Goal = Time, then that row is
+  replaced by "Time (min)" (`inputmode=numeric`, placeholder "min") and under it the dim text "You add
+  rounds during the workout." Both rests stay below in both cases.
+- [ ] Both rows use the existing `.bfield` style: a `label` with text left and control right, 48 px high,
+  visible focus. Changing Goal keeps focus on that select.
+- [ ] Given a block with 3 rounds, when I choose Time, then each exercise keeps only its first row, as
+  when lowering Rounds to 1 today. Back to Rounds shows 1 round. No confirmation; Cancel still asks
+  "Discard changes?".
+- [ ] Given a time I typed, when I switch to Rounds and back before saving, then it is still there. If I
+  save with Goal = Rounds, no time is saved and an invalid hidden time does not block saving.
+- [ ] Given Goal = Time and a value that is empty, 0, over 120 or not a whole number, when I save, then
+  nothing is saved; "Use 1 to 120 minutes." shows under the field (`role=alert`, `aria-invalid`,
+  `aria-describedby`), with scroll and focus on the first problem. It clears once fixed.
+- [ ] Given a time block, when I add an exercise or move one in, then it has one row. Move out and
+  Ungroup keep that one row.
+- [ ] A saved time block reopens with its time, one row per exercise and no unsaved changes.
+
+**Workout**
+- [ ] Given a time block, when I start the routine, then it has one round, prefilled as today.
+- [ ] The block shows "Time: 12 min" as text, after the description and before the rests, in the same dim
+  style as the rests. There is no "x1" chip. No countdown, sound or alert.
+- [ ] Round headings are "Round 1", "Round 2", without "of N".
+- [ ] "+ Add Round", its limit of 20, "Delete round N", ticks, PREVIOUS and rest texts work as in a
+  rounds block: a new round copies the previous kg / reps, unticked.
+
+**Finish**
+- [ ] Given a time block where only the number of rounds changed, when I tap Finish, then there is no
+  routine offer. Rounds with kg or reps left unticked are still listed as not saved.
+- [ ] Given another change (an exercise added or removed, or rounds changed in a rounds block), then the
+  offer lists only that change, with no "1 to 5 rounds" line for the time block.
+- [ ] Given "Finish and update routine", then the time block is still a time block with the routine's
+  current time, and one set per exercise (the kg / reps of round 1).
+- [ ] Given a block changed from rounds to time or back in the routine after the workout started (here
+  or by sync), then there is no routine offer, even if the block had 1 round. If only the minutes
+  changed, the offer stays and the update keeps the routine's new minutes.
+
+**Workout detail and history**
+- [ ] The finished workout keeps its own copy of the time. The block shows "Time: 12 min", then each
+  exercise with all its ticked sets. Later routine edits do not change it; editing kg / reps keeps it.
+- [ ] Volume, set count, Home cards and exercise history count every ticked set, as today.
+
+**Compatibility**
+- [ ] Routines, finished workouts and a workout in progress from before this change look and behave as
+  before, including the "3 to 4 rounds" offer.
+- [ ] v1 and v2 backups made before this change import as before. A new backup keeps the time in routines
+  and workouts after export and import.
+- [ ] A backup whose `minutes` is not a whole number from 1 to 120 is rejected with "Invalid exercise
+  block in backup" and current data is unchanged.
+- [ ] Given a time block stored with 4 sets per exercise, then the editor shows one row and a workout
+  starts with one round.
+
+**Quality**
+- [ ] Unit tests: `routineItems` with a time block stored with several sets; start; no offer when only
+  its rounds change; update caused by another change; goal changed since the start with 1 round;
+  minutes changed since the start; finish keeps the time; valid and invalid `minutes` in a backup.
+- [ ] At 320, 390 and 1280 px and by keyboard: no horizontal scroll, nothing cut off, accessible names.
+- [ ] `docs/product.md` and `docs/designs/exercise-blocks-spec.md` are updated (see Notes).
+- [ ] `npm test` and `npm run build` pass.
+
+### Out of scope
+- Countdown, stopwatch or alerts; saving the real time spent on a block; rounds and a time limit on the
+  same block; time per exercise or per round; seconds; more than 20 rounds; changing the goal or the
+  time during a workout; showing the time on routine or Home cards.
+
+### Notes
+- Where: `src/routines.tsx` (`DBlock`, `toDraft`, `fromDraft`, `problems`, `blockCard`), `src/logic.ts`
+  (`Block`, `routineItems`, `routineChanges`, `updateRoutine`, `validBlocks`), `src/workout.tsx`
+  (`blockCard`), `src/ui.tsx` (`BlockInfo`, which gives the text to the workout and the detail).
+- `.bfield select` is 72 px wide; "Rounds" plus the arrow may need more in the Goal row.
+- **1-round trap:** `routineChanges` compares only exercises, set counts and block ids. A 1-round block
+  changed to time looks identical, so compare the goal too.
+- **Older app version on another device** (updates wait for the user to accept them): it syncs and keeps
+  the time but shows a 1-round block. It may offer "1 to 4 rounds"; accepting keeps the time, and the
+  new version reads one round. Saving that routine in the old editor does remove the time, and that
+  edit wins on every device. Accepted: update both devices before using time blocks.
+- The limit of 20 rounds stays because older versions reject backups with more in a block.
+- `docs/product.md`, MVP point 2: replace "a rest between rounds and a number of rounds" with "a rest
+  between rounds, and either a number of rounds or a total time in minutes".
+- `docs/product.md`, Not now: replace "(a block shows its rests as text; nothing counts down or alerts)"
+  with "(a block shows its rests and its time as text; nothing counts down or alerts)".
