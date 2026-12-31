@@ -259,5 +259,25 @@ export const CREDITS: { id: string; name: string; author: string; license: strin
     "source": "https://commons.wikimedia.org/wiki/File:Kettlebell_Dead_Clean_Squat_Thruster_Snatch_Combo.webm",
     "site": "https://commons.wikimedia.org",
     "changes": "two video frames side by side, cropped and resized"
+  },
+  {
+    "id": "mountain-climber-slow",
+    "name": "Mountain Climber (Slow)",
+    "author": "U.S. Air Force photo by Tech. Sgt. Desiree Ware",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force",
+    "source": "https://commons.wikimedia.org/wiki/File:7th_Air_Force_chiefs_strengthen_leadership_through_alliance,_history_and_partnership_%289735772%29.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "cropped and resized"
+  },
+  {
+    "id": "mountain-climber-fast",
+    "name": "Mountain Climber (Fast)",
+    "author": "U.S. Air Force photo by Tech. Sgt. Desiree Ware",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force",
+    "source": "https://commons.wikimedia.org/wiki/File:7th_Air_Force_chiefs_strengthen_leadership_through_alliance,_history_and_partnership_%289735772%29.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "cropped and resized"
   }
 ]

@@ -13,6 +13,7 @@ const BUILTINS: [name: string, muscle: string, since?: number][] = [
   ['Standing Calf Raise', 'Calves'], ['Plank', 'Core'], ['Crunch', 'Core'], ['Hanging Leg Raise', 'Core'],
   ['Overhead Walking Lunge', 'Legs', 4], // shown as 'Walking Lunge': the upgrade to 5 renames it; this name still gives its id
   ['Kettlebell Thruster', 'Legs', 6],
+  ['Mountain Climber (Slow)', 'Core', 7], ['Mountain Climber (Fast)', 'Core', 7],
 ]
 const DB_VERSION = Math.max(5, ...BUILTINS.map(([, , since = 1]) => since)) // 5 = last hand-written upgrade step
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
