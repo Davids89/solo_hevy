@@ -14,6 +14,16 @@ const BUILTINS: [name: string, muscle: string, since?: number][] = [
   ['Overhead Walking Lunge', 'Legs', 4], // shown as 'Walking Lunge': the upgrade to 5 renames it; this name still gives its id
   ['Kettlebell Thruster', 'Legs', 6],
   ['Mountain Climber (Slow)', 'Core', 7], ['Mountain Climber (Fast)', 'Core', 7],
+  ['Bulgarian Split Squat', 'Legs', 8], ['Reverse Lunge', 'Legs', 8], ['Side Lunge', 'Legs', 8], ['Cossack Squat', 'Legs', 8],
+  ['Step-Up', 'Legs', 8], ['Step-Down', 'Legs', 8], ['Jump Squat', 'Legs', 8],
+  ['Kettlebell Swing', 'Glutes', 8],
+  ['TRX Row', 'Back', 8], ['Chest-Supported Dumbbell Row', 'Back', 8], ['Single-Arm Kettlebell Row', 'Back', 8], ['Renegade Row', 'Back', 8],
+  ['Seated Single-Arm Front Raise', 'Shoulders', 8], ['Kettlebell Clean and Push Press', 'Shoulders', 8], ['Dumbbell Snatch', 'Shoulders', 8],
+  ['Overhead Cable Triceps Extension', 'Triceps', 8],
+  ['Hollow Hold', 'Core', 8], ['Side Plank', 'Core', 8], ['Side Plank with Hip Abduction', 'Core', 8], ['Plank Up-Down', 'Core', 8],
+  ['V-Up', 'Core', 8], ['Medicine Ball Sit-Up', 'Core', 8], ['Pallof Press', 'Core', 8],
+  ['Treadmill Walk', 'Other', 8], ['Treadmill Run', 'Other', 8], ['Rowing Machine', 'Other', 8], ['Bike Erg', 'Other', 8],
+  ['Manmaker', 'Other', 8], ['Burpee Over the Line', 'Other', 8],
 ]
 const DB_VERSION = Math.max(5, ...BUILTINS.map(([, , since = 1]) => since)) // 5 = last hand-written upgrade step
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

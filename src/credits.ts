@@ -279,5 +279,209 @@ export const CREDITS: { id: string; name: string; author: string; license: strin
     "source": "https://commons.wikimedia.org/wiki/File:7th_Air_Force_chiefs_strengthen_leadership_through_alliance,_history_and_partnership_%289735772%29.jpg",
     "site": "https://commons.wikimedia.org",
     "changes": "cropped and resized"
+  },
+  {
+    "id": "bulgarian-split-squat",
+    "name": "Bulgarian Split Squat",
+    "author": "Everkinetic",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:One_leg_squat_with_barbell_1.svg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two images side by side, resized"
+  },
+  {
+    "id": "reverse-lunge",
+    "name": "Reverse Lunge",
+    "author": "Everkinetic",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Rear-lunges-2-1024x1015.png",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two images side by side, resized"
+  },
+  {
+    "id": "side-lunge",
+    "name": "Side Lunge",
+    "author": "Everkinetic",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Side-split-squats-2-1024x600.png",
+    "site": "https://commons.wikimedia.org",
+    "changes": "cropped and resized"
+  },
+  {
+    "id": "cossack-squat",
+    "name": "Cossack Squat",
+    "author": "Taco fleur",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Overhead_Cossack_Squat_01.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "cropped and resized"
+  },
+  {
+    "id": "step-up",
+    "name": "Step-Up",
+    "author": "Everkinetic",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Step_ups_with_dumbbells_2.svg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two images side by side, resized"
+  },
+  {
+    "id": "jump-squat",
+    "name": "Jump Squat",
+    "author": "RickyBennison",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Dumbbell_weighted_jumps_A1.png",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two images side by side, resized"
+  },
+  {
+    "id": "kettlebell-swing",
+    "name": "Kettlebell Swing",
+    "author": "unknown",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://wger.de/en/exercise/960/view/"
+  },
+  {
+    "id": "trx-row",
+    "name": "TRX Row",
+    "author": "Slyngebehandling",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Man_performing_inverted_row_with_suspension_trainer.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "resized"
+  },
+  {
+    "id": "single-arm-kettlebell-row",
+    "name": "Single-Arm Kettlebell Row",
+    "author": "Taco fleur",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Kettlebell_dead_rows_on_the_beach.webm",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two video frames side by side, cropped and resized"
+  },
+  {
+    "id": "kettlebell-clean-and-push-press",
+    "name": "Kettlebell Clean and Push Press",
+    "author": "Taco fleur",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Kettlebell_Clean_and_Press.webm",
+    "site": "https://commons.wikimedia.org",
+    "changes": "three video frames side by side, cropped and resized"
+  },
+  {
+    "id": "overhead-cable-triceps-extension",
+    "name": "Overhead Cable Triceps Extension",
+    "author": "Everkinetic",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Standing_triceps_extension_1.svg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two images side by side, resized"
+  },
+  {
+    "id": "hollow-hold",
+    "name": "Hollow Hold",
+    "author": "unknown",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://wger.de/en/exercise/297/view/"
+  },
+  {
+    "id": "side-plank",
+    "name": "Side Plank",
+    "author": "Everkinetic",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Side-plank-2.png",
+    "site": "https://commons.wikimedia.org",
+    "changes": "resized"
+  },
+  {
+    "id": "side-plank-with-hip-abduction",
+    "name": "Side Plank with Hip Abduction",
+    "author": "Slyngebehandling",
+    "license": "CC-BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Sideliggende_planke.JPG",
+    "site": "https://commons.wikimedia.org",
+    "changes": "resized"
+  },
+  {
+    "id": "v-up",
+    "name": "V-Up",
+    "author": "unknown",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://wger.de/en/exercise/976/view/"
+  },
+  {
+    "id": "medicine-ball-sit-up",
+    "name": "Medicine Ball Sit-Up",
+    "author": "Kraizemly",
+    "license": "CC-BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:MEDICINE-BALL-EXERCISES-FOR-MEN-1.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "resized"
+  },
+  {
+    "id": "treadmill-walk",
+    "name": "Treadmill Walk",
+    "author": "U.S. Air Force photo by Staff Sgt. Anthony Hyatt",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military",
+    "source": "https://commons.wikimedia.org/wiki/File:A_U.S._Airman_walks_on_a_treadmill_during_a_gait_analysis_appointment_at_the_628th_Medical_Operations_Squadron_at_Joint_Base_Charleston,_S.C_130108-F-GE255-020.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "resized"
+  },
+  {
+    "id": "treadmill-run",
+    "name": "Treadmill Run",
+    "author": "Nenad Stojkovic",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Fit_young_man_caucasian_running_on_machine_treadmill_workout_in_gym.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "resized"
+  },
+  {
+    "id": "rowing-machine",
+    "name": "Rowing Machine",
+    "author": "U.S. Army Cadet Command (Army ROTC)",
+    "license": "Public domain",
+    "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Army",
+    "source": "https://commons.wikimedia.org/wiki/File:Rowing_in_a_CrossFit_workout_MCW_-_2025.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "cropped and resized"
+  },
+  {
+    "id": "bike-erg",
+    "name": "Bike Erg",
+    "author": "Kiet Le",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:CrossFit_workout_on_a_BikeErg_DSC6229.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "resized"
+  },
+  {
+    "id": "burpee-over-the-line",
+    "name": "Burpee Over the Line",
+    "author": "AngryJulieMonday",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:CrossFit_Open16.5_at_CF_Tustin_-_bar_facing_burpees.jpg",
+    "site": "https://commons.wikimedia.org",
+    "changes": "two photos side by side, cropped and resized"
   }
 ]
