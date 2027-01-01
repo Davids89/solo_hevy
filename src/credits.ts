@@ -483,5 +483,75 @@ export const CREDITS: { id: string; name: string; author: string; license: strin
     "source": "https://commons.wikimedia.org/wiki/File:CrossFit_Open16.5_at_CF_Tustin_-_bar_facing_burpees.jpg",
     "site": "https://commons.wikimedia.org",
     "changes": "two photos side by side, cropped and resized"
+  },
+  {
+    "id": "step-down",
+    "name": "Step-Down",
+    "author": "PMC In Balans",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://www.youtube.com/watch?v=HsSkqHE6OWc",
+    "site": "https://www.youtube.com",
+    "changes": "two video frames side by side, cropped and resized"
+  },
+  {
+    "id": "chest-supported-dumbbell-row",
+    "name": "Chest-Supported Dumbbell Row",
+    "author": "Eric Astrauskas",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://www.flickr.com/photos/personaltrainertoronto/54116276182/",
+    "site": "http://www.PTinTO.com",
+    "changes": "two video frames stacked, cropped and resized"
+  },
+  {
+    "id": "renegade-row",
+    "name": "Renegade Row",
+    "author": "Tariq Kamil",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://www.youtube.com/watch?v=XBf5RPmPhAg",
+    "site": "https://www.youtube.com",
+    "changes": "two video frames stacked, cropped and resized"
+  },
+  {
+    "id": "dumbbell-snatch",
+    "name": "Dumbbell Snatch",
+    "author": "Strength and Performance Stockport",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://www.youtube.com/watch?v=nH6kXNIRirQ",
+    "site": "https://www.youtube.com",
+    "changes": "two video frames side by side, cropped and resized"
+  },
+  {
+    "id": "plank-up-down",
+    "name": "Plank Up-Down",
+    "author": "Bootcamp Ideas",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://www.youtube.com/watch?v=rwz0NydXNxE",
+    "site": "https://www.youtube.com",
+    "changes": "two video frames stacked, cropped and resized"
+  },
+  {
+    "id": "pallof-press",
+    "name": "Pallof Press",
+    "author": "ExperienceLifeMag",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://www.youtube.com/watch?v=azJVjwZeydo",
+    "site": "https://www.youtube.com",
+    "changes": "two video frames stacked, cropped and resized"
+  },
+  {
+    "id": "manmaker",
+    "name": "Manmaker",
+    "author": "ExperienceLifeMag",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://www.youtube.com/watch?v=T8emY-GbNLk",
+    "site": "https://www.youtube.com",
+    "changes": "four video frames in a grid, cropped and resized"
   }
 ]
