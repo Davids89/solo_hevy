@@ -1,13 +1,39 @@
 import { useEffect, useState } from 'preact/hooks'
 import { dbp, exportData, getMeta, replaceAll, setMeta } from './db.ts'
 import { CREDITS } from './credits.ts'
-import { dateStr, validateBackup } from './logic.ts'
+import { dateStr, readMeasure, validateBackup } from './logic.ts'
 import { Account } from './login.tsx'
-import { Header, RoundButton } from './ui.tsx'
+import { Field, Header, RoundButton } from './ui.tsx'
 
 const aborted = (e: any) => e?.name === 'AbortError'
 
+/** Body weight of this device (meta `bodyKg`, never synced), saved on leaving the field. */
+function Body() {
+  const [saved, setSaved] = useState<number>()
+  const [text, setText] = useState('')
+  const [bad, setBad] = useState(false)
+  useEffect(() => {
+    getMeta<number>('bodyKg').then((kg) => { setSaved(kg); setText(String(kg ?? '')) })
+  }, [])
+  async function save() {
+    const kg = readMeasure('bodyKg', text)
+    setBad(kg === null)
+    if (kg === null || kg === saved) return
+    await setMeta('bodyKg', kg)
+    setSaved(kg)
+  }
+  return (
+    <div class="card">
+      <h2>Body</h2>
+      <Field id="body-kg" label="Body weight (kg)" mode="decimal" value={text} onInput={setText} onBlur={save}
+        help="Used to estimate calories. Stays on this device and in your backup."
+        err={bad ? `Enter 30 to 300, at most 1 decimal.${saved ? ` Still using ${saved} kg.` : ''}` : undefined} />
+    </div>
+  )
+}
+
 export function Settings() {
+  const [imports, setImports] = useState(0)
   const [last, setLast] = useState<number>()
   const [storage, setStorage] = useState('')
   const [files, setFiles] = useState<{ json: File; text: File } | null>(null)
@@ -59,6 +85,7 @@ export function Settings() {
       const b = validateBackup(await f.text())
       if (!confirm(`This REPLACES all current data with the backup (${b.workouts.length} workouts, ${b.routines.length} routines, ${b.exercises.length} exercises). Continue?`)) return
       await replaceAll(b)
+      setImports(imports + 1) // reads the body weight again
       setMsg('Import done.')
     } catch (e: any) {
       setMsg(`Import failed, nothing changed: ${e.message}`)
@@ -69,6 +96,7 @@ export function Settings() {
     <>
       <Header title="Settings" left={<RoundButton label="Back" icon="chevron-left" onClick={() => (location.hash = '#/profile')} />} />
       <Account />
+      <Body key={imports} />
       <div class="card">
         <h2>Backup</h2>
         <p class="dim">Last export: {last ? new Date(last).toLocaleString() : 'never'}</p>

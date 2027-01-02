@@ -17,6 +17,8 @@ export type Workout = {
   exercises: WExercise[]
   blocks?: Block[] // own copy: later routine edits do not change it
   importKey?: string
+  kcal?: number // typed from the watch; an estimate is never stored (see workoutKcal)
+  km?: number
 } & Sync
 // Active workout keeps raw strings so typing "12." or "" works; converted on finish.
 export type ASet = { reps: string; kg: string; done: boolean }
@@ -28,6 +30,8 @@ export type Active = {
   exercises: { exerciseId: string; name: string; sets: ASet[]; blockId?: string }[]
   blocks?: Block[] // as at the start; one whose exercises were all removed or deleted from the library stays here, so numbers and labels do not change
   base?: [exerciseId: string, sets: number, blockId?: string][] // what a routine workout started with (T37); missing in older ones
+  kcal?: string // as typed in the Finish sheet
+  km?: string
 }
 
 export const SCHEMA_VERSION = 2 // backup file format (the IndexedDB version is separate, in db.ts)
@@ -81,6 +85,23 @@ export function cleanNum(s: string, decimal: boolean): string {
 export function toNum(s: string): number | undefined {
   const n = parseFloat(cleanNum(s, true))
   return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
+/** Numbers typed by hand: minimum, maximum, decimals. */
+const MEASURES = { kcal: [1, 5000, 0], km: [0.01, 300, 2], bodyKg: [30, 300, 1] } as const
+export type Measure = keyof typeof MEASURES
+export function isMeasure(k: Measure, x: unknown): x is number {
+  const [min, max, dec] = MEASURES[k]
+  return typeof x === 'number' && x >= min && x <= max && Number(x.toFixed(dec)) === x
+}
+/** Text of one of those fields: undefined = no value (empty, or 0 kcal / km), null = invalid. */
+export function readMeasure(k: Measure, s: string): number | undefined | null {
+  const t = s.trim().replace(',', '.')
+  const dec = MEASURES[k][2]
+  if (!t) return undefined
+  const n = (dec ? new RegExp(`^\\d*\\.?\\d{0,${dec}}$`) : /^\d+$/).test(t) ? Number(t) : NaN
+  if (n === 0 && k !== 'bodyKg') return undefined
+  return isMeasure(k, n) ? n : null
 }
 
 /** Sets from the most recent workout (iterated newest first) per exercise id. */
@@ -231,6 +252,10 @@ export function finishWorkout(a: Active, now: number): Workout {
     .filter((e) => e.sets.length)
   const w: Workout = { id: a.id, startedAt: a.startedAt, endedAt: now, title: a.title, exercises, ...usedBlocks(exercises, a.blocks) }
   if (a.routineId) w.routineId = a.routineId
+  // the sheet does not let an invalid one through
+  const kcal = readMeasure('kcal', a.kcal ?? ''), km = readMeasure('km', a.km ?? '')
+  if (kcal) w.kcal = kcal
+  if (km) w.km = km
   return w
 }
 
@@ -242,6 +267,7 @@ export type Backup = {
   routines: Routine[]
   workouts: Workout[]
   photos: Photo[]
+  bodyKg?: number // body weight of the device that made it
 }
 
 const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -288,7 +314,10 @@ export function validateBackup(text: string): Backup {
       for (const s of e.sets) if (!isObj(s) || !isNum(s.reps) || !isNum(s.kg) || s.reps < 0 || s.kg < 0) throw bad('workout')
     }
     if (!validBlocks(w.blocks, w.exercises)) throw bad('exercise block')
+    if (w.kcal !== undefined && !isMeasure('kcal', w.kcal)) throw bad('workout kcal')
+    if (w.km !== undefined && !isMeasure('km', w.km)) throw bad('workout distance')
   }
+  if (d.bodyKg !== undefined && !isMeasure('bodyKg', d.bodyKg)) throw bad('body weight')
   if (d.schemaVersion === 1) d.photos = []
   if (!Array.isArray(d.photos)) throw new Error('Backup is missing data')
   for (const p of d.photos)
@@ -336,6 +365,22 @@ export function fmtDuration(ms: number): string {
 export const fmtKg = (kg: number, locale?: string) =>
   `${new Intl.NumberFormat(locale, { useGrouping: 'always', maximumFractionDigits: 1 }).format(kg)} kg`
 
+// Intl formatters are slow to create, so they are kept: the dashboard counters use them in every frame.
+const formats = new Map<string, Intl.NumberFormat>()
+const format = (max: number, min: number, locale?: string) => {
+  const key = `${max},${min},${locale}`
+  let f = formats.get(key)
+  if (!f) formats.set(key, (f = new Intl.NumberFormat(locale, { useGrouping: 'always', maximumFractionDigits: max, minimumFractionDigits: min })))
+  return f
+}
+/** Number with the device's separators, `min` to `max` decimals. */
+export const fmtNum = (v: number, max = 1, min = 0, locale?: string) => format(max, min, locale).format(v)
+/** Formats a number that counts up to `final`, with the decimals its final text has: the width does not jump and it ends in that text. */
+export function counter(final: number, max: number, locale?: string) {
+  const dec = format(max, 0, locale).formatToParts(final).find((p) => p.type === 'fraction')?.value.length ?? 0
+  return (v: number) => fmtNum(v, dec, dec, locale)
+}
+
 /** Calendar days from t to now (local time). */
 function daysAgo(t: number, now: number): number {
   const day = (x: number) => { const d = new Date(x); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) }
@@ -370,10 +415,19 @@ export const exerciseHistory = (workouts: Workout[], exerciseId: string) =>
     .map((w) => ({ id: w.id, startedAt: w.startedAt, title: w.title, sets: w.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.sets) }))
     .filter((w) => w.sets.length)
 
+/** Local 00:00 of the day of t, moved by calendar days (a day is not always 24 h). */
+function dayStart(t: number, plus = 0): number {
+  const d = new Date(t)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus).getTime()
+}
+/** Monday = 0. */
+const weekday = (t: number) => (new Date(t).getDay() + 6) % 7
+/** Monday 00:00 local of the week of t. */
+const weekStart = (t: number) => dayStart(t, -weekday(t))
+
 /** Totals since Monday 00:00 local, plus the all-time workout count. */
 export function weekSummary(workouts: Workout[], now: number) {
-  const d = new Date(now)
-  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime()
+  const start = weekStart(now)
   const week = workouts.filter((w) => w.startedAt >= start && w.startedAt <= now)
   return {
     workouts: week.length,
@@ -382,6 +436,147 @@ export function weekSummary(workouts: Workout[], now: number) {
     total: workouts.length,
   }
 }
+
+// ---- Dashboard (T45-T47): definitions and sources in docs/tasks.md, "Dashboard (T45-T47)", Metrics.
+
+/** Built-ins whose reps are seconds or minutes. */
+const TIMED = new Set(['treadmill-walk', 'treadmill-run', 'rowing-machine', 'bike-erg', 'plank', 'side-plank', 'hollow-hold'])
+const CARDIO_MET: Record<string, number> = { 'treadmill-run': 8, 'rowing-machine': 7.3, 'bike-erg': 6.8, 'treadmill-walk': 3.8 }
+
+/** ms, or undefined for a workout left open (over 4 h) or with a wrong clock. */
+export function validDuration(w: { startedAt: number; endedAt: number }): number | undefined {
+  const ms = w.endedAt - w.startedAt
+  return ms > 0 && ms <= 4 * 36e5 ? ms : undefined
+}
+
+/** MET of a workout, 2024 Adult Compendium of Physical Activities. */
+function metOf(w: Workout): number {
+  const cardio = w.exercises.flatMap((e) => CARDIO_MET[e.exerciseId] ?? [])
+  if (cardio.length && cardio.length === w.exercises.length) return cardio.reduce((a, m) => a + m, 0) / cardio.length
+  return group(w.exercises, w.blocks).some((g) => g.block) ? 5 : 3.5
+}
+
+/** MET x kg x hours to the nearest 10; undefined without a body weight or a valid duration. */
+export function estimateKcal(w: Workout, bodyKg?: number): number | undefined {
+  const ms = validDuration(w)
+  return bodyKg && ms ? Math.round((metOf(w) * bodyKg * ms) / 36e5 / 10) * 10 : undefined
+}
+
+/** kcal and km of some workouts. `kcal` is undefined when there are workouts but all are unknown; `km` when none has it. */
+function effort(workouts: Workout[], bodyKg?: number) {
+  let typed = 0, est = 0, unknown = 0, estimated = false
+  for (const w of workouts) {
+    const e = w.kcal ? undefined : estimateKcal(w, bodyKg)
+    if (w.kcal) typed += w.kcal
+    else if (e === undefined) unknown++
+    else { est += e; estimated = true }
+  }
+  const kms = workouts.flatMap((w) => w.km ?? [])
+  return {
+    workouts: workouts.length, typed, est, unknown, estimated,
+    kcal: workouts.length && unknown === workouts.length ? undefined : typed + est,
+    km: kms.length ? Math.round(kms.reduce((a, k) => a + k, 0) * 100) / 100 : undefined,
+  }
+}
+
+export const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Other']
+const GROUP_OF: Record<string, string> = { Biceps: 'Arms', Triceps: 'Arms', Hamstrings: 'Legs', Glutes: 'Legs', Calves: 'Legs' }
+const ELEPHANT_KG = 6000
+
+export type Fact =
+  | { kind: 'lifted'; kg: number; elephants?: number } // elephants only from one up
+  | { kind: 'common'; name: string; workouts: number }
+  | { kind: 'day'; days: number[] } // Monday = 0
+  | { kind: 'distinct'; exercises: number }
+
+function curiousFacts(recent: Workout[], nameOf: (e: WExercise) => string): Fact[] {
+  const facts: Fact[] = []
+  const kg = recent.reduce((a, w) => a + volume({ exercises: w.exercises.filter((e) => !TIMED.has(e.exerciseId)) }), 0)
+  if (kg) facts.push({ kind: 'lifted', kg, ...(kg >= ELEPHANT_KG && { elephants: kg / ELEPHANT_KG }) })
+
+  // oldest first, so the last one seen is the most recent
+  const by = new Map<string, { name: string; workouts: Set<Workout>; sets: number; last: number }>()
+  for (const w of recent) for (const e of w.exercises) {
+    const x = by.get(e.exerciseId) ?? { name: '', workouts: new Set(), sets: 0, last: 0 }
+    by.set(e.exerciseId, { name: nameOf(e), workouts: x.workouts.add(w), sets: x.sets + e.sets.length, last: w.startedAt })
+  }
+  const [top] = [...by.values()].sort((a, b) => b.workouts.size - a.workouts.size || b.sets - a.sets || b.last - a.last)
+  if (top?.workouts.size >= 2) facts.push({ kind: 'common', name: top.name, workouts: top.workouts.size })
+
+  if (recent.length >= 4) {
+    const n = Array<number>(7).fill(0)
+    for (const w of recent) n[weekday(w.startedAt)]++
+    const days = n.flatMap((c, i) => (c === Math.max(...n) ? i : []))
+    if (days.length <= 2) facts.push({ kind: 'day', days })
+  }
+  if (by.size) facts.push({ kind: 'distinct', exercises: by.size })
+  return facts.slice(0, 3)
+}
+
+/** Every number of the dashboard, unformatted. `exercises` includes the deleted ones (their tombstone keeps the muscle). */
+export function dashboard(workouts: Workout[], exercises: Exercise[], bodyKg: number | undefined, now: number) {
+  const done = live(workouts).filter((w) => w.startedAt <= now).sort((a, b) => a.startedAt - b.startedAt)
+  const lib = new Map(exercises.map((e) => [e.id, e]))
+  const nameOf = (e: WExercise) => { const x = lib.get(e.exerciseId); return x && !x.deleted ? x.name : e.name }
+
+  const monday = weekStart(now)
+  const weeksAgo = (w: Workout) => daysAgo(weekStart(w.startedAt), monday) / 7
+  const perWeek = new Map<number, number>()
+  for (const w of done) perWeek.set(weeksAgo(w), (perWeek.get(weeksAgo(w)) ?? 0) + 1)
+  /** Weeks with a workout in a row, from week i back. */
+  const run = (i: number) => { let n = 0; while (perWeek.has(i + n)) n++; return n }
+  const streak = run(perWeek.has(0) ? 0 : 1)
+  const best = Math.max(0, ...[...perWeek.keys()].filter((i) => !perWeek.has(i - 1)).map(run))
+
+  let heaviest: { kg: number; name: string; date: number } | undefined
+  for (const w of done) for (const e of w.exercises) for (const s of e.sets)
+    if (s.reps > 0 && s.kg > (heaviest?.kg ?? 0)) heaviest = { kg: s.kg, name: nameOf(e), date: w.startedAt }
+
+  const byDay = new Map<number, Workout[]>()
+  for (const w of done) {
+    const d = dayStart(w.startedAt)
+    byDay.set(d, [...(byDay.get(d) ?? []), w])
+  }
+  const today = dayStart(now)
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = dayStart(monday, i)
+    return { date, when: date < today ? 'past' : date > today ? 'future' : 'today', ...effort(byDay.get(date) ?? [], bodyKg) }
+  })
+
+  const minutesOf = (ws: Workout[]) => {
+    const ms = ws.flatMap((w) => validDuration(w) ?? [])
+    return ws.length && !ms.length ? undefined : ms.reduce((a, x) => a + x, 0) / 6e4
+  }
+  const last14 = done.filter((w) => daysAgo(w.startedAt, now) < 14)
+  const sets = new Map(MUSCLE_GROUPS.map((g) => [g, 0]))
+  for (const w of last14) for (const e of w.exercises) {
+    const muscle = lib.get(e.exerciseId)?.muscle ?? ''
+    const g = GROUP_OF[muscle] ?? (sets.has(muscle) ? muscle : 'Other')
+    sets.set(g, sets.get(g)! + e.sets.length)
+  }
+
+  return {
+    now,
+    hasWorkouts: done.length > 0,
+    hasBodyKg: !!bodyKg,
+    streak, best,
+    weeks: Array.from({ length: 13 }, (_, i) => perWeek.get(12 - i) ?? 0), // oldest first
+    heaviest,
+    facts: curiousFacts(done.filter((w) => weeksAgo(w) < 13), nameOf),
+    week: { ...effort(done.filter((w) => weeksAgo(w) === 0), bodyKg), days },
+    lastWeek: effort(done.filter((w) => weeksAgo(w) === 1), bodyKg),
+    time: {
+      workouts: last14.length,
+      minutes: minutesOf(last14),
+      days: Array.from({ length: 14 }, (_, i) => {
+        const date = dayStart(now, i - 13), ws = byDay.get(date) ?? []
+        return { date, workouts: ws.length, minutes: minutesOf(ws) }
+      }),
+    },
+    muscles: [...sets].map(([name, sets]) => ({ name, sets })),
+  }
+}
+export type Dashboard = ReturnType<typeof dashboard>
 
 /** Loose email check for enabling "Send code" (the server is the real validator). */
 export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())

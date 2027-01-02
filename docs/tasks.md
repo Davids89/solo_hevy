@@ -1644,3 +1644,274 @@ only accepts a fixed number of rounds.
   between rounds, and either a number of rounds or a total time in minutes".
 - `docs/product.md`, Not now: replace "(a block shows its rests as text; nothing counts down or alerts)"
   with "(a block shows its rests and its time as text; nothing counts down or alerts)".
+
+---
+
+# Dashboard (T45-T47)
+
+A new tab with data about finished workouts: weeks in a row, heaviest set, curious facts, weekly
+summary and the last 14 days, in charts that fill in when the screen opens.
+Source: `docs/designs/dashboard-spec.md` ("spec" below) and the mockup `docs/designs/dashboard.html`, from
+the owner's hand-drawn sketch.
+Status: approved by the owner (2027-01-02). Order: T45, T46, T47.
+The spec decides how it looks and moves; this file decides what the numbers mean and what gets saved.
+
+## User decisions (2027-01-02)
+- **kcal:** estimated from duration and body weight, shown with "≈". A value typed from the watch wins.
+  Also works for workouts already saved.
+- **km:** one optional total per workout, typed when finishing, editable later. Not per exercise.
+- **Finish:** the sheet always opens, with both fields (one more tap).
+- **Streak:** only the number of weeks, no slash and no target. The best streak is a secondary figure.
+
+## Data
+- `Workout.kcal?`: whole number, 1 to 5000. Only what I type; an estimate is never stored.
+- `Workout.km?`: more than 0, up to 300, at most 2 decimals.
+- `Active.kcal?`, `Active.km?`: the raw text, so nothing is lost if iOS closes the app with the Finish
+  sheet open.
+- Body weight: key `bodyKg` in the local `meta` store, 30 to 300, at most 1 decimal. **It does not
+  sync**: type it once on each device. It goes in the backup as an optional top-level `bodyKg`.
+- No Supabase change, IndexedDB version, backup `schemaVersion` or dependency. Finished workouts sync
+  as a whole object, so the new fields travel with them.
+- **Compatibility.** Older app versions ignore the new fields and keep them when they edit a workout.
+  They also import new backups (they ignore `bodyKg`). Old backups import as before.
+
+## Metrics
+General rules:
+- Only finished, not deleted workouts with `startedAt` <= now. A workout belongs to the local day it
+  started. Weeks start on Monday 00:00 local, as in `weekSummary`. Move between weeks and days with
+  calendar dates, not by adding 24 h (clock changes).
+- **Valid duration:** `endedAt - startedAt` is over 0 and at most 4 h. Otherwise it is unknown (a workout
+  left open); the workout still counts for everything that does not use time.
+- **Timed exercises:** in these built-ins, reps mean seconds or minutes: `treadmill-walk`,
+  `treadmill-run`, `rowing-machine`, `bike-erg`, `plank`, `side-plank`, `hollow-hold`. They are left out
+  of kg x reps. Custom timed exercises cannot be told apart (accepted). No metric shows total reps.
+- Exercise names come from the library, or the name saved in the workout if it was deleted.
+
+| Metric | Formula | Little or no data |
+|---|---|---|
+| **Weeks in a row** | Consecutive weeks with at least 1 workout, going back from this week. If this week has none yet, count from last week: an unfinished week never breaks the streak. Also the best streak ever | 0 if neither this week nor last week has a workout |
+| **Weeks strip** | Workouts in each of the last 13 weeks, this one included | Weeks before the first workout are 0 |
+| **Heaviest set** | Highest `kg` in one set with reps > 0, all time, any exercise. Exercise, kg and date. Tie: the earliest. kg as typed (one dumbbell is not doubled), shown with up to 2 decimals. Not called "personal record" or 1RM, because one exercise can hold several variants; reps are not shown, they can be seconds | No set with kg: "No weights logged yet" |
+| **Curious facts** | Last 13 weeks, this one included, labelled "Last 3 months". The first 3 available from the list below | A fact without enough data is skipped, never shown as 0 |
+| **Week kcal** | Sum since Monday of each workout's kcal (below), total and per day Mon-Sun, with typed and estimated kcal apart. Also last week's total | See "kcal" |
+| **Week km** | Sum of `km` since Monday, total and per day. Also last week's total | No workout of the week has km: "–", not 0 |
+| **Time, last 14 days** (wider card) | Minutes per day for 14 local days ending today: sum of valid durations. Also total time and number of workouts | Rest day: empty slot. No valid duration that day: marked "?", with no height. Workouts but no valid duration in the 14 days: the total is "–", not 0min |
+| **Sets by muscle, last 14 days** (narrower card) | Number of saved sets per group, from the exercise's `muscle`: Chest, Back, Shoulders, Arms (Biceps, Triceps), Legs (Legs, Hamstrings, Glutes, Calves), Core, Other. Shown as counts | Deleted exercise: the muscle in its tombstone; unknown: Other |
+
+Curious facts, in order:
+1. **Weight lifted:** sum of kg x reps without timed exercises. From 6,000 kg up, also as elephants
+   (kg / 6000, 1 decimal). A male African savanna elephant averages about 6,000 kg
+   (San Diego Zoo library, ielc.libguides.com/sdzg/factsheets/african_elephant/characteristics).
+   Skipped if 0.
+2. **Most done exercise:** in the most workouts. Tie: more sets, then the most recent. Needs 2 workouts
+   with it.
+3. **Favourite day:** weekday with the most workouts; two tied days show both, more skip it. Needs 4
+   workouts.
+4. **Different exercises:** number of distinct exercises. Needs 1.
+
+Rejected as misleading with this data: total reps, estimated 1RM, biggest improvement (variants share an
+exercise), kcal turned into food (an estimate on top of an estimate).
+
+**kcal of a workout**, the first that applies:
+1. `kcal`, if typed.
+2. MET x body weight (kg) x hours, rounded to the nearest 10, if there is a body weight and a valid
+   duration. Uses the current body weight, so changing it changes past estimates.
+3. Unknown. It is left out of the sum and the card says how many workouts are missing.
+
+| MET | When |
+|---|---|
+| Mean of its exercises: `treadmill-run` 8.0, `rowing-machine` 7.3, `bike-erg` 6.8, `treadmill-walk` 3.8 | Every exercise is one of these four (codes 12150, 02070, 01200, 17355) |
+| 5.0 | It has a block (02035, circuit training, moderate effort) |
+| 3.5 | Anything else (02054, resistance training, multiple exercises) |
+
+Source: 2024 Adult Compendium of Physical Activities, pacompendium.com; 1 MET is about 1 kcal/kg/h
+(pmc.ncbi.nlm.nih.gov/articles/PMC10818145). Which code applies to each workout is our choice. The
+Compendium "does not reflect precise individual EE values", so "≈" is always shown. It includes energy
+at rest: compare it with the watch's total calories, not the active ones.
+
+The week total has "≈" if any part is estimated. With no known kcal: if the body weight is missing, the
+card shows "–" and links to Settings to add it; otherwise only "–". A week without workouts shows 0 kcal.
+"N workouts not counted" is shown for this week only, not for last week's total.
+
+## Shared acceptance criteria
+- Everything works offline and signed out, with no network request.
+- At 320, 390 and 1280 px and by keyboard: no horizontal scroll, nothing cut off, visible focus,
+  accessible names, targets at least 44x44 px.
+- Workouts, backups and a workout in progress from before this change work as before.
+- `npm test` and `npm run build` pass.
+
+## Out of scope (all three)
+Distance or kcal per exercise, Apple Health, goals, notifications, choosing a date range, charts per
+exercise, estimated 1RM, sharing, syncing the body weight, body weight history, editing the duration of a
+workout, changes to Profile's weekly stats.
+
+---
+
+## T45. Save kcal, km and body weight
+
+**Problem:** The app stores no calories, distance or body weight, so a weekly summary has nothing to show.
+**Goal:** Type kcal and km when finishing or later, and body weight once per device.
+**Priority:** P1
+
+### Acceptance criteria
+
+**Finish**
+- [ ] Given at least one ticked set, when I tap Finish, then the Finish sheet always opens, with two
+  optional fields: "Kcal from my watch" (`inputmode=numeric`, hint: use total calories) and "Distance
+  (km)" (`inputmode=decimal`, comma accepted). With both empty, finishing takes one more tap.
+- [ ] Given the sheet opens, then no field has focus (no keyboard). Unticked sets, routine changes and
+  their buttons work as in T38.
+- [ ] Given values typed, when I go Back, or reload the app, and tap Finish again, then they are still
+  there.
+- [ ] Given the sheet is open for some minutes, when I confirm, then the workout ends when I tapped
+  Finish. After Back, the next tap counts.
+- [ ] Given a kcal or km out of range, when I confirm, then nothing is saved and the error shows under
+  that field (`role=alert`, `aria-invalid`, `aria-describedby`), with focus on the first invalid one. Empty
+  and 0 mean "no value".
+
+**Workout detail**
+- [ ] Given any finished workout, old or new, then the detail shows both fields, with the same rules as
+  above. "Save changes" saves them; clearing one removes it from the workout.
+- [ ] Given no typed kcal and a known estimate, then the field is empty and its help text is
+  "≈ 310 kcal estimated". With no body weight, it is a link to add it in Settings. With a typed value or no
+  valid duration, there is no help text.
+- [ ] Given I edit kg / reps, then kcal and km are kept.
+
+**Settings**
+- [ ] Given Settings, then there is a "Body weight (kg)" field with the text "Used to estimate calories.
+  Stays on this device and in your backup." A valid value is saved when I leave the field; clearing it
+  removes it; an invalid one shows an error and keeps the previous value. As it
+  is checked on leaving the field, the error does not pull the focus back.
+
+**Backup and sync**
+- [ ] Given a backup made now, when I import it, then kcal, km and body weight come back. Given one
+  without body weight, then the current one is kept.
+- [ ] Given a backup with an invalid `kcal`, `km` or `bodyKg` (wrong type or out of range), then it is
+  rejected with a readable error and nothing changes.
+- [ ] Given I am signed in, then typed kcal and km reach the other device; the body weight is not sent.
+
+**Quality**
+- [ ] Unit tests: finish with, without and with invalid kcal / km; each row of the MET table; typed value
+  wins; no body weight; duration 0, negative, 4 h and over 4 h; valid and invalid backups.
+- [ ] The fields match spec section 10 in the three screens (place, labels, help and error texts, one column
+  at 320 px) and the mockup's "T45 fields" view. They work by keyboard and errors are announced.
+
+### Notes
+- Where: `src/logic.ts` (`Workout`, `Active`, `finishWorkout`, `Backup`, `validateBackup`, new kcal
+  function), `src/workout.tsx` (`finish`, `FinishSheet`), `src/history.tsx` (`Detail`),
+  `src/settings.tsx`, `src/db.ts` (`exportData`; `replaceAll` must write `bodyKg` in its one
+  transaction).
+- **Replaces in T38:** "it saves with no sheet" and "the workout ends when I press the final button".
+
+---
+
+## T46. Calculate the dashboard metrics
+
+**Problem:** Only this week's workouts, time and volume are calculated today.
+**Goal:** Pure, tested functions that give the dashboard every number in "Metrics".
+**Priority:** P1
+**Needs:** T45
+
+### Acceptance criteria
+- [ ] Given workouts, exercises (deleted ones included), body weight and the current time, then every
+  metric in the table is returned as defined there, as raw numbers (the screen formats them).
+- [ ] The result has everything in spec section 11:
+  - current streak, best streak and the 13 week counts;
+  - heaviest set: kg unrounded, name, date;
+  - the facts in order, at most 3;
+  - each day of this week: date, past / today / future, number of workouts, **typed kcal, estimated kcal and
+    number of workouts with unknown kcal as three separate values**, and km or none;
+  - this week and last week: kcal (or unknown), km (or none) and **whether the kcal include an estimate**;
+    for this week, also the number of workouts and how many have unknown kcal;
+  - whether there is a body weight;
+  - each of the 14 days: date, number of workouts, minutes (or unknown); total minutes (or unknown) and
+    workouts;
+  - the 7 muscle group counts, in the spec's order.
+- [ ] The Monday rule exists once in the code, shared with `weekSummary`, whose results do not change.
+- [ ] Streak tests: this week trained; not trained yet; last week missed; several workouts in one week;
+  Sunday 23:59 and Monday 00:00; over New Year; over a clock change; best streak longer than the current.
+- [ ] Heaviest set tests: tie, set with 0 reps, only 0 kg, 2 decimals (61.25), deleted exercise.
+- [ ] Facts tests: each minimum, each tie rule, a timed exercise with kg, 13-week limit, more than 3
+  available.
+- [ ] Week tests: only typed, only estimated, mixed, some unknown, all unknown, no workouts, no km; one
+  day with a typed and an estimated workout, and one with a known and an unknown; last week with typed only,
+  with an estimate, all unknown and empty.
+- [ ] 14 days tests: first and last day, two workouts in a day, unknown duration alone and next to a
+  known one in the same day, all unknown, each muscle group, deleted exercise.
+- [ ] No workouts at all, one workout, and a workout dated in the future give no error, `NaN` or
+  `Infinity`.
+
+### Notes
+- In `src/logic.ts`. No DOM, no IndexedDB. Test dates are made up: the repo is public.
+
+---
+
+## T47. Add the Dashboard tab with charts that fill in
+
+**Problem:** To know how training is going, I have to open workouts one by one.
+**Goal:** A tab that shows it at a glance, with charts that visibly fill with data each time it opens.
+**Priority:** P1
+**Needs:** T46
+
+### Acceptance criteria
+
+**Navigation**
+- [ ] Given the bottom bar (and the desktop sidebar), then the tabs are Home, Workout, Dashboard and
+  Profile; Dashboard has the new icon of spec section 2. It opens `#/dashboard` and is marked as current. At 320 px
+  the four labels are readable and not cut off.
+- [ ] The mini-bar of an open workout works on this screen as on the others.
+
+**Content**
+- [ ] Given finished workouts, then from top to bottom there are: (1) a wide card split by a vertical
+  line, weeks in a row on the left, heaviest set and curious facts on the right; (2) a wide card "Weekly
+  summary" with kcal and km; (3) two cards side by side, the left one wider: time per day and sets by
+  muscle (titles "Time" and "Sets"), both labelled "Last 14 days". The order and the split stay at 320 px.
+- [ ] Every number matches T46 for the same data. Numbers use the device's separators, as `fmtKg`
+  does; the mockup's "119,000" is only an example. Heaviest kg: up to 2 decimals; km: up to 1.
+- [ ] At 320, 390 and 1280 px it matches the mockup and the spec in layout (section 3), type (4), colours (5)
+  and charts (6).
+- [ ] Typed, estimated and unknown kcal are told apart in greyscale: solid, striped with "≈", dashed "?".
+
+**Little or no data**
+- [ ] Given no workouts, then there is one empty state with a button to Workout, and no empty charts.
+- [ ] Given one workout, or a Monday with none this week, then every card shows real values or the text
+  of the "Little or no data" column. No sample data.
+- [ ] Given workouts this week, no body weight and no typed kcal, then the kcal place shows "–" and links to
+  Settings.
+- [ ] Given the data cannot be read, then an error with a retry button shows, not an endless animation.
+- [ ] Every state of spec section 8 is built, with its texts.
+
+**Motion**
+- [ ] Given I open the tab, then marks and numbers start at zero and fill little by little with the order,
+  delays, durations and curve of spec section 7. It happens every time I enter.
+- [ ] Each of the three rows starts when it is on screen, in cascade: never before 0, 350 and 700 ms after the
+  data is read. A row below the fold starts when I scroll to it. There is no other wait.
+- [ ] With all rows on screen, everything ends within 2.5 s. Scroll and taps work during it.
+- [ ] While bars rise, the kcal, km, time and sets totals match what has risen; each ends at the T46 value.
+- [ ] No element changes its layout position while numbers count or charts fill, except the unit next to a
+  counting number ("kg", "kcal"), which may move with it.
+- [ ] Given a sync changes the data while I am here, then all rows show the new values in their final state,
+  with no replay. Resizing does not replay either.
+- [ ] Given `prefers-reduced-motion: reduce`, then the final state shows on the first frame.
+- [ ] Given I leave in the middle, then no animation frame or observer keeps running and there is no console
+  error.
+- [ ] Only `transform` and `opacity` are animated on marks (plus the number text): no `stroke-dashoffset`, no
+  `transition: all`, no width or height.
+- [ ] **Needs a real iPhone (the owner checks it):** with `seed(600)` the fill is smooth and scrolling works
+  during it.
+
+**Accessibility**
+- [ ] Each chart has a text alternative with its title and all its values (texts in spec section 9). Screen readers get the final
+  values, never the numbers in between, and no live region announces the motion.
+- [ ] No information depends on colour alone or on hover. Text contrast is at least 4.5:1, and chart marks
+  3:1 against the card. No new colour tokens (spec section 5).
+
+**Quality**
+- [ ] Charts are SVG or CSS made in the project; `package.json` has no new dependency.
+
+### Notes
+- Where: new `src/dashboard.tsx`, `src/main.tsx` (`tab`, `nav`, page), `src/ui.tsx` (`PATHS`),
+  `src/style.css`. Reuse `Header`, `EmptyState`, `useSynced`.
+- Spec section 13 is included in the criteria above and in T45.
+- The mockup computes its metrics with made-up shortcuts: take the look and the motion from it, the numbers
+  from T46.

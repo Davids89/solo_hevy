@@ -98,6 +98,11 @@ export async function delRow(store: Exclude<Store, 'photos'>, id: string) {
   if (r) await d.put(store as any, tombstone(r as object, Date.now()) as any)
   wrote()
 }
+/** What the dashboard reads: all workouts, exercises with the deleted ones, and the body weight (T46). */
+export async function readDashboard() {
+  const d = await dbp
+  return Promise.all([d.getAll('workouts'), d.getAll('exercises'), getMeta<number>('bodyKg')])
+}
 /** All rows of a store that are not tombstones. */
 export const getLive = async <S extends Exclude<Store, 'photos'>>(store: S) => live((await (await dbp).getAll(store)) as Sync[]) as Schema[S]['value'][]
 /** One row, or undefined if missing or deleted. */
@@ -129,20 +134,21 @@ export async function usage(exerciseId: string) {
 
 export async function exportData(): Promise<Backup> {
   const d = await dbp
-  const tx = d.transaction(['exercises', 'routines', 'workouts', 'photos'])
-  const [exercises, routines, workouts, keys, recs] = await Promise.all([
+  const tx = d.transaction(['exercises', 'routines', 'workouts', 'photos', 'meta'])
+  const [exercises, routines, workouts, keys, recs, bodyKg] = await Promise.all([
     tx.objectStore('exercises').getAll(), tx.objectStore('routines').getAll(), tx.objectStore('workouts').getAll(),
     tx.objectStore('photos').getAllKeys(), tx.objectStore('photos').getAll(),
+    tx.objectStore('meta').get('bodyKg') as Promise<number | undefined>,
   ])
   const photos = keys.flatMap((k, i) => (recs[i].deleted ? [] : [{ exerciseId: k, dataUrl: recs[i].dataUrl }]))
   const out = <T extends Sync>(l: T[]) => live(l).map(stripSync)
-  return { app: 'solo-hevy', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), exercises: out(exercises) as Exercise[], routines: out(routines) as Routine[], workouts: out(workouts) as Workout[], photos }
+  return { app: 'solo-hevy', schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), exercises: out(exercises) as Exercise[], routines: out(routines) as Routine[], workouts: out(workouts) as Workout[], photos, bodyKg }
 }
 
 /** Import in ONE transaction; call only with validated data. Backup rows are stamped now; rows not in it become tombstones. */
 export async function replaceAll(b: Backup) {
   const now = Date.now()
-  const tx = (await dbp).transaction(['exercises', 'routines', 'workouts', 'photos'], 'readwrite')
+  const tx = (await dbp).transaction(['exercises', 'routines', 'workouts', 'photos', 'meta'], 'readwrite')
   const parts = [['exercises', b.exercises], ['routines', b.routines], ['workouts', b.workouts]] as const
   for (const [name, rows] of parts) {
     const s = tx.objectStore(name) as any
@@ -157,6 +163,7 @@ export async function replaceAll(b: Backup) {
     if (r && !keep.has(k) && !r.deleted) ps.put(tombstone({ dataUrl: '' }, now), k)
   }
   for (const p of b.photos) ps.put(stamp({ dataUrl: p.dataUrl }, now), p.exerciseId)
+  if (b.bodyKg !== undefined) tx.objectStore('meta').put(b.bodyKg, 'bodyKg') // a backup without it keeps the current one
   await tx.done
   wrote()
   await loadPhotos()

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exerciseHistory, fmtDay, routineChanges, unticked, updateRoutine, merge, photoPull, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary, errText, isNotFound, syncOverdue } from './logic.ts'
 import { blockLabel, group, resize, routineItems, validMinutes, validRest } from './logic.ts'
-import type { Active, Block, Workout, Routine } from './logic.ts'
+import { counter, dashboard, estimateKcal, fmtNum, isMeasure, readMeasure } from './logic.ts'
+import type { Active, Block, Exercise, Fact, Workout, Routine } from './logic.ts'
 
 const w = (id: string, t: number, exId: string, reps: number, kg: number): Workout => ({
   id, startedAt: t, endedAt: t + 1, title: 't', exercises: [{ exerciseId: exId, name: exId, sets: [{ reps, kg }] }],
@@ -205,6 +206,16 @@ test('formats: duration, kg', () => {
   assert.deepEqual([45 * 6e4, 70 * 6e4, 0].map(fmtDuration), ['45min', '1h 10min', '0min'])
   assert.equal(fmtKg(4311, 'es-ES'), '4.311 kg')
   assert.equal(fmtKg(0, 'es-ES'), '0 kg')
+})
+
+test('counter ends in the final text, with its decimals all the way', () => {
+  for (const locale of ['en-GB', 'es-ES']) {
+    for (let c = 1; c <= 30000; c++) for (const max of [1, 2]) assert.equal(counter(c / 100, max, locale)(c / 100), fmtNum(c / 100, max, 0, locale))
+  }
+  assert.deepEqual([2.05, 3.05, 4.05].map((v) => counter(v, 1, 'en-GB')(v)), ['2.1', '3.1', '4.1'])
+  assert.equal(counter(2.05, 1, 'es-ES')(2.05), '2,1')
+  assert.deepEqual([0, 1].map(counter(9.8, 1, 'en-GB')), ['0.0', '1.0'])
+  assert.equal(counter(60, 2, 'en-GB')(12.34), '12')
 })
 
 test('relative date under 7 days, else locale date', () => {
@@ -509,4 +520,192 @@ test('blocks with exercises deleted from the library: changes, update and finish
 test('rest field: empty or whole seconds from 0 to 600', () => {
   for (const s of ['', '0', '30', ' 90 ', '600', '0600']) assert.ok(validRest(s), s)
   for (const s of ['1.5', '1,5', '-5', '601', '1000', '1e2', '3 0', 'abc']) assert.ok(!validRest(s), s)
+})
+
+// ---- Dashboard (T45-T46). Invented data. "Now" is Wed 17 Jun 2026, 12:00, local.
+const local = (y: number, mo: number, d: number, h = 9, mi = 0) => new Date(y, mo - 1, d, h, mi).getTime()
+const NOW = local(2026, 6, 17, 12)
+const MIN = 6e4
+type Ex = [id: string, sets: [reps: number, kg: number][]]
+/** A workout of 60 minutes unless `p` says something else. */
+const wo = (t: number, ex: Ex[] = [['squat', [[5, 100]]]], { min = 60, ...p }: Partial<Workout> & { min?: number } = {}): Workout => ({
+  id: `${t}-${Math.random()}`, startedAt: t, endedAt: t + min * MIN, title: 't',
+  exercises: ex.map(([exerciseId, sets]) => ({ exerciseId, name: `saved ${exerciseId}`, sets: sets.map(([reps, kg]) => ({ reps, kg })) })), ...p,
+})
+const lib = (...l: [id: string, muscle: string, deleted?: boolean][]): Exercise[] => l.map(([id, muscle, deleted]) => ({ id, name: `lib ${id}`, muscle, builtin: true, deleted }))
+const dash = (ws: Workout[], body?: number, ex: Exercise[] = [], now = NOW) => dashboard(ws, ex, body, now)
+const noBadNumbers = (x: unknown): void => {
+  if (typeof x === 'number') assert.ok(Number.isFinite(x))
+  else if (x && typeof x === 'object') Object.values(x).forEach(noBadNumbers)
+}
+
+test('kcal, km and body weight fields: limits, comma, empty and 0', () => {
+  assert.deepEqual(['', ' ', '0', '1', '5000', '5001', '-5', '41.5', '1.000', 'x'].map((s) => readMeasure('kcal', s)), [undefined, undefined, undefined, 1, 5000, null, null, null, null, null])
+  assert.deepEqual(['', '0', '0,00', '5,2', '.5', '5.', '300', '300.01', '12,345', '.', '1,2,3'].map((s) => readMeasure('km', s)), [undefined, undefined, undefined, 5.2, 0.5, 5, 300, null, null, null, null])
+  assert.deepEqual(['', '30', '300', '78,5', '78.55', '29.9', '301', '0'].map((s) => readMeasure('bodyKg', s)), [undefined, 30, 300, 78.5, null, null, null, null])
+  for (let c = 1; c <= 30000; c++) assert.ok(isMeasure('km', c / 100))
+})
+
+test('finish saves kcal and km only when typed and valid', () => {
+  const act: Active = { id: 'id', startedAt: 0, title: 'x', exercises: [{ exerciseId: 'a', name: 'A', sets: [{ reps: '5', kg: '10', done: true }] }] }
+  const f = finishWorkout({ ...act, kcal: '412', km: '5,25' }, 5000)
+  assert.deepEqual([f.kcal, f.km, f.endedAt], [412, 5.25, 5000])
+  for (const a of [act, { ...act, kcal: '', km: '0' }, { ...act, kcal: '9999', km: 'x' }]) {
+    const none = finishWorkout(a, 5000)
+    assert.equal('kcal' in none || 'km' in none, false)
+  }
+})
+
+test('backup with kcal, km and body weight: kept, invalid ones rejected', () => {
+  const b = (p: object, top: object = {}) => JSON.stringify({ app: 'solo-hevy', schemaVersion: 2, exportedAt: '', exercises: [], routines: [], photos: [], workouts: [{ ...wo(1), ...p }], ...top })
+  const ok = validateBackup(b({ kcal: 412, km: 5.25 }, { bodyKg: 78.5 }))
+  assert.deepEqual([ok.workouts[0].kcal, ok.workouts[0].km, ok.bodyKg], [412, 5.25, 78.5])
+  assert.equal(validateBackup(b({})).bodyKg, undefined)
+  for (const kcal of ['412', 0, -1, 5001, 1.5, null]) assert.throws(() => validateBackup(b({ kcal })), /kcal/)
+  for (const km of ['5', 0, -1, 300.5, 1.234, null]) assert.throws(() => validateBackup(b({ km })), /distance/)
+  for (const bodyKg of ['78', 0, 29, 301, 78.55, null]) assert.throws(() => validateBackup(b({}, { bodyKg })), /body weight/)
+})
+
+test('kcal estimate: each MET, body weight and valid durations', () => {
+  const s: Ex[1] = [[1, 0]]
+  const block = { id: 'b', name: 'Circuit' }
+  const est = (ex: Ex[], p = {}) => estimateKcal(wo(0, ex, p), 100)
+  assert.deepEqual(['treadmill-run', 'rowing-machine', 'bike-erg', 'treadmill-walk'].map((id) => est([[id, s]])), [800, 730, 680, 380])
+  assert.equal(est([['treadmill-run', s], ['treadmill-walk', s]]), 590) // mean
+  assert.equal(est([['treadmill-run', s], ['squat', s]]), 350)
+  assert.equal(est([['squat', s]]), 350)
+  assert.equal(est([]), 350)
+  const circuit = wo(0, [['squat', s]], { blocks: [block] })
+  assert.equal(estimateKcal(circuit, 100), 350) // no exercise in the block
+  circuit.exercises[0].blockId = 'b'
+  assert.equal(estimateKcal(circuit, 100), 500)
+  assert.equal(estimateKcal(wo(0), undefined), undefined)
+  assert.deepEqual([0, -5, 240, 240.1].map((min) => est([['squat', s]], { min })), [undefined, undefined, 1400, undefined])
+})
+
+test('dashboard streak: weeks in a row, best, strip of 13', () => {
+  const st = (days: number[], now = NOW) => { const d = dash(days.map((t) => wo(t)), 0, [], now); return [d.streak, d.best] }
+  const [w0, w1, w2, w3] = [16, 9, 2, -5].map((d) => local(2026, 6, d)) // Tuesdays
+  assert.deepEqual(st([w0, w1, w2]), [3, 3])
+  assert.deepEqual(st([w1, w2]), [2, 2]) // not trained yet this week
+  assert.deepEqual(st([w2, w3]), [0, 2]) // last week missed
+  assert.deepEqual(st([w0, w2, w3]), [1, 2]) // best longer than the current one
+  assert.deepEqual(st([w0, w0 + 1, w0 + 2]), [1, 1])
+  assert.deepEqual(st([local(2026, 6, 14, 23, 59)]), [1, 1])
+  assert.deepEqual(st([local(2026, 6, 14, 23, 59), local(2026, 6, 15, 0, 0)]), [2, 2])
+  assert.deepEqual(st([local(2026, 12, 23), local(2026, 12, 30), local(2027, 1, 5)], local(2027, 1, 6)), [3, 3])
+  const d = dash([wo(w0), wo(w0), wo(w2), wo(local(2026, 3, 23, 0)), wo(local(2026, 3, 22, 23, 59))])
+  assert.deepEqual(d.weeks, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2]) // the last one is a week too old
+})
+
+test('dashboard days and weeks over a clock change', () => {
+  const tz = process.env.TZ
+  process.env.TZ = 'Europe/Madrid'
+  try {
+    for (const [mo, day] of [[3, 29], [10, 25]]) { // Sundays with 23 and 25 hours
+      const at = (plus: number, h: number, mi = 0) => new Date(2026, mo - 1, day + plus, h, mi).getTime()
+      const d = dash([wo(at(-7, 23, 59)), wo(at(0, 0)), wo(at(0, 23, 59)), wo(at(1, 0))], 0, [], at(1, 12))
+      assert.deepEqual([d.streak, ...d.weeks.slice(-3)], [3, 1, 2, 1])
+      assert.deepEqual(d.time.days.map((x) => x.workouts), [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 1])
+      assert.deepEqual(d.week.days.map((x) => x.workouts), [1, 0, 0, 0, 0, 0, 0])
+    }
+  } finally {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  }
+})
+
+test('dashboard heaviest set: tie, no reps, no kg, decimals, deleted exercise', () => {
+  const [a, b, c] = [1, 2, 3].map((d) => local(2025, 1, d))
+  const ex = lib(['bench', 'Chest'], ['gone', 'Chest', true])
+  const top = (...ws: Workout[]) => dash(ws, 0, ex).heaviest
+  assert.deepEqual(top(wo(b, [['x', [[5, 60]]]]), wo(a, [['bench', [[1, 60], [0, 90]]]])), { kg: 60, name: 'lib bench', date: a }) // tie: the earliest
+  assert.deepEqual(top(wo(c, [['gone', [[3, 61.25]]]])), { kg: 61.25, name: 'saved gone', date: c })
+  assert.equal(top(wo(a, [['bench', [[10, 0], [0, 50]]]])), undefined)
+})
+
+test('dashboard facts: minimums, ties, order, 13 weeks', () => {
+  const facts = (...ws: Workout[]) => dash(ws, 0, lib(['a', 'Chest'], ['b', 'Back'])).facts
+  const get = (fs: Fact[], kind: Fact['kind']) => fs.find((f) => f.kind === kind)
+  const body: Ex = ['a', [[10, 0]]]
+  const on = (d: number, ...ex: Ex[]) => wo(local(2026, 6, d), ex)
+
+  assert.deepEqual(facts(on(16, ['a', [[10, 50]]])), [{ kind: 'lifted', kg: 500 }, { kind: 'distinct', exercises: 1 }])
+  assert.deepEqual(facts(on(16, body)), [{ kind: 'distinct', exercises: 1 }])
+  assert.deepEqual(facts(on(16, ['treadmill-walk', [[1800, 10]]], ['a', [[10, 599]]]))[0], { kind: 'lifted', kg: 5990 }) // timed: not lifted
+  assert.deepEqual(facts(on(16, ['a', [[10, 900]]]))[0], { kind: 'lifted', kg: 9000, elephants: 1.5 })
+  assert.deepEqual(facts(on(16, ['a', [[10, 600]]]))[0], { kind: 'lifted', kg: 6000, elephants: 1 })
+
+  const common = (...ws: Workout[]) => get(facts(...ws), 'common')
+  assert.equal(common(on(16, body, body)), undefined) // twice in one workout is one
+  assert.deepEqual(common(on(16, body), on(15, body)), { kind: 'common', name: 'lib a', workouts: 2 })
+  const b1: Ex = ['b', [[10, 0]]], b2: Ex = ['b', [[10, 0], [10, 0]]]
+  assert.equal((common(on(16, body), on(15, body, b2), on(14, b1)) as any).name, 'lib b') // tie: more sets
+  assert.equal((common(on(16, body), on(15, body, b1), on(14, b1)) as any).name, 'lib a') // then the most recent
+
+  const day = (...days: number[]) => get(facts(...days.map((d) => on(d, body))), 'day')
+  assert.equal(day(16, 9, 2), undefined)
+  assert.deepEqual(day(16, 9, 2, 1), { kind: 'day', days: [1] })
+  assert.deepEqual(day(16, 9, 5, 12), { kind: 'day', days: [1, 4] })
+  assert.equal(day(15, 16, 11, 12), undefined)
+
+  // all four available: the first three
+  assert.deepEqual(facts(...[16, 9, 2, 1].map((d) => on(d, ['a', [[10, 50]]]))).map((f) => f.kind), ['lifted', 'common', 'day'])
+  assert.deepEqual(facts(wo(local(2026, 3, 22, 23, 59))), [])
+  assert.equal(facts(wo(local(2026, 3, 23, 0))).length, 2)
+})
+
+test('dashboard week: typed, estimated, mixed and unknown kcal, km', () => {
+  const mon = local(2026, 6, 15), tue = local(2026, 6, 16), last = local(2026, 6, 10)
+  const typed = (t: number, kcal: number, km?: number) => wo(t, undefined, { kcal, ...(km && { km }) })
+  const open = (t: number) => wo(t, undefined, { min: 600 })
+  const sum = (ws: Workout[], body?: number) => { const { kcal, estimated, unknown, workouts, km } = dash(ws, body).week; return [kcal, estimated, unknown, workouts, km] }
+  assert.deepEqual(sum([]), [0, false, 0, 0, undefined])
+  assert.deepEqual(sum([typed(mon, 400, 1.1), typed(tue, 300, 2.2)], 100), [700, false, 0, 2, 3.3])
+  assert.deepEqual(sum([wo(mon)], 100), [350, true, 0, 1, undefined])
+  assert.deepEqual(sum([typed(mon, 400), wo(tue)], 100), [750, true, 0, 2, undefined])
+  assert.deepEqual(sum([typed(mon, 400), wo(tue)]), [400, false, 1, 2, undefined])
+  assert.deepEqual(sum([wo(mon), open(tue)]), [undefined, false, 2, 2, undefined])
+
+  const d = dash([typed(mon, 400), wo(mon + 1), wo(tue), open(tue + 1)], 100).week.days
+  assert.deepEqual(d.map((x) => x.when), ['past', 'past', 'today', 'future', 'future', 'future', 'future'])
+  assert.equal(d[0].date, local(2026, 6, 15, 0))
+  assert.deepEqual([d[0].typed, d[0].est, d[0].unknown, d[0].kcal], [400, 350, 0, 750])
+  assert.deepEqual([d[1].typed, d[1].est, d[1].unknown, d[1].kcal, d[1].workouts], [0, 350, 1, 350, 2])
+
+  const prev = (ws: Workout[], body?: number) => { const { kcal, estimated, km } = dash(ws, body).lastWeek; return [kcal, estimated, km] }
+  assert.deepEqual(prev([typed(last, 400, 5)]), [400, false, 5])
+  assert.deepEqual(prev([typed(last, 400), wo(last)], 100), [750, true, undefined])
+  assert.deepEqual(prev([wo(last)]), [undefined, false, undefined])
+  assert.deepEqual(prev([wo(mon)]), [0, false, undefined])
+  assert.deepEqual([dash([], 100).hasBodyKg, dash([]).hasBodyKg], [true, false])
+})
+
+test('dashboard 14 days: limits, unknown durations, muscle groups', () => {
+  const first = local(2026, 6, 4, 0), today = local(2026, 6, 17, 11)
+  const t = (...ws: Workout[]) => dash(ws).time
+  const a = t(wo(first - 1), wo(first), wo(today, undefined, { min: 30 }), wo(today - 1, undefined, { min: 15 }))
+  assert.deepEqual(a.days.map((d) => d.minutes), [60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 45])
+  assert.deepEqual([a.days[0].date, a.workouts, a.minutes], [first, 3, 105])
+  const open = wo(first, undefined, { min: 600 })
+  assert.deepEqual([t(open).days[0], t(open).minutes, t(open).workouts], [{ date: first, workouts: 1, minutes: undefined }, undefined, 1])
+  assert.deepEqual([t(open, wo(first)).days[0].minutes, t(open, wo(first)).minutes], [60, 60])
+  assert.deepEqual([t().minutes, t().workouts], [0, 0])
+
+  const muscles = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Hamstrings', 'Glutes', 'Calves', 'Core', 'Other']
+  const two: Ex[1] = [[1, 1], [1, 1]]
+  const m = dash([wo(today, [...muscles, 'missing'].map((x): Ex => [x, two])), wo(first - 1)], 0, muscles.map((x) => lib([x, x, x === 'Chest'])[0])).muscles
+  assert.deepEqual(m.map((x) => [x.name, x.sets]), [['Chest', 2], ['Back', 2], ['Shoulders', 2], ['Arms', 4], ['Legs', 8], ['Core', 2], ['Other', 4]])
+})
+
+test('dashboard: nothing, one workout, deleted and future ones', () => {
+  const none = dash([])
+  const future = dash([wo(NOW + 1), { ...wo(NOW - 1), deleted: true }], 78)
+  for (const d of [none, future]) {
+    noBadNumbers(d)
+    assert.deepEqual([d.hasWorkouts, d.streak, d.best, d.heaviest, d.facts.length, d.week.workouts, d.time.workouts], [false, 0, 0, undefined, 0, 0, 0])
+  }
+  const one = dash([wo(NOW)], 78)
+  noBadNumbers(one)
+  assert.deepEqual([one.hasWorkouts, one.streak, one.week.workouts], [true, 1, 1])
 })
