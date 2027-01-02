@@ -304,7 +304,8 @@ Only transform, opacity and colour; no `transition: all`.
 - Visible focus on every control, also on white strips and rows. Skip link kept.
 - All existing `aria-*`, roles, labels, live regions, focus trap and focus return stay as they are. Brand mark and lamps are
   decorative.
-- 44px targets; inputs 16px or more; safe areas as today; `prefers-reduced-motion` above. There is no translucency left, so
+- 44px targets; inputs 16px or more; safe areas as today, and in the installed app
+  the root is at least as tall as the screen so bottom bars reach the real edge on short pages (iOS bug); `prefers-reduced-motion` above. There is no translucency left, so
   `prefers-reduced-transparency` has nothing to do.
 
 ## 12. Older design docs
