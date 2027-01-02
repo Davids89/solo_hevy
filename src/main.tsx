@@ -11,7 +11,7 @@ import { Profile } from './profile.tsx'
 import { Dashboard } from './dashboard.tsx'
 import { Login, SidebarSync } from './login.tsx'
 import { startSync, syncEnabled } from './sync.ts'
-import { Icon, type IconName } from './ui.tsx'
+import { Brand, Icon, type IconName } from './ui.tsx'
 import { fmtLive, type Active } from './logic.ts'
 import './style.css'
 
@@ -126,7 +126,7 @@ function App() {
       {busy && page !== 'workout' && <MiniBar lifted={showTabs} onDiscard={() => setBusy(false)} />}
       {showTabs && (
         <nav aria-label="Main">
-          <a class="brand" href="#/history">Solo Hevy</a>
+          <a class="brand" href="#/history"><Brand /></a>
           {nav('history', 'Home', 'home')}
           {nav('routines', 'Workout', 'dumbbell')}
           {nav('dashboard', 'Dashboard', 'dashboard')}

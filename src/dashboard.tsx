@@ -155,7 +155,7 @@ function Records({ m }: { m: Data }) {
       <p class="dim">Heaviest set, all time</p>
       {h ? (
         <>
-          <p class="kg"><Num n="heavy" final={fmt(h.kg, 2)} sr={`${fmt(h.kg, 2)} kg`} unit={<><wbr /><small>kg</small></>} /></p>
+          <p class={'kg' + (fmt(h.kg, 2).length > 5 ? ' long' : '')}><Num n="heavy" final={fmt(h.kg, 2)} sr={`${fmt(h.kg, 2)} kg`} unit={<><wbr /><small>kg</small></>} /></p>
           <p class="exname who">{h.name}</p>
           <p class="dim who">{dayMonth(h.date)}{!sameYear && ` ${new Date(h.date).getFullYear()}`}</p>
         </>

@@ -3,36 +3,52 @@ import type { ComponentChildren } from 'preact'
 import { readMeasure, type Block } from './logic.ts'
 
 const PATHS = {
-  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
-  dumbbell: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
-  person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
-  dashboard: 'M4 4h16v6H4zM12 4v6M4 14h8v6H4zM15 14h5v6h-5z', // the screen's own layout
-  plus: 'M12 5v14M5 12h14',
-  close: 'M6 6l12 12M18 6L6 18',
-  search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5',
-  gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-2-4-2 1-2-2V4h-4v2L9 7 7 6 5 10l2 1v2l-2 1 2 4 2-1 2 2v2h4v-2l2-2 2 1 2-4-2-1z',
-  'chevron-down': 'M6 9l6 6 6-6',
-  'chevron-up': 'M6 15l6-6 6 6',
-  'chevron-left': 'M15 6l-6 6 6 6',
-  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
-  check: 'M5 12l5 5 9-10',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
-  clipboard: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h6',
-  // sync status (T19)
-  cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z',
-  'cloud-check': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18zM9 13l2 2 4-4',
-  'cloud-slash': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18zM3 3l18 18',
-  'cloud-off': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 12 4M18 9.5A4 4 0 0 1 17 18H9M3 3l18 18',
-  'cloud-alert': 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18zM12 9v4M12 15.5v.5',
-  sync: 'M20 12a8 8 0 0 0-14-5M4 12a8 8 0 0 0 14 5M6 3v4h4M18 21v-4h-4',
+  home: 'M12 2L2 11h3v11h5v-7h4v7h5V11h3z',
+  dumbbell: 'M1 10h2V7h3V4h3v7h6V4h3v3h3v3h2v4h-2v3h-3v3h-3v-7H9v7H6v-3H3v-3H1z',
+  person: 'M9 2h6l2 2v4l-2 2H9L7 8V4zM3 22v-5l5-5h8l5 5v5z',
+  dashboard: 'M3 12h5v9H3zM9.5 3h5v18h-5zM16 8h5v13h-5z',
+  plus: 'M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z',
+  close: 'M5.5 3L12 9.5 18.5 3 21 5.5 14.5 12l6.5 6.5-2.5 2.5-6.5-6.5L5.5 21 3 18.5 9.5 12 3 5.5z',
+  search: 'M7 2h6l5 5v6l-5 5H7l-5-5V7zM8.500 5.500l-3 3v3l3 3h3l3-3v-3l-3-3zM14 17l3-3 6 6-3 3z',
+  gear: 'M9.9 4.3L10.3 1.1L13.7 1.1L14.1 4.3L16.0 5.1L18.5 3.1L20.9 5.5L18.9 8.0L19.7 9.9L22.9 10.3L22.9 13.7L19.7 14.1L18.9 16.0L20.9 18.5L18.5 20.9L16.0 18.9L14.1 19.7L13.7 22.9L10.3 22.9L9.9 19.7L8.0 18.9L5.5 20.9L3.1 18.5L5.1 16.0L4.3 14.1L1.1 13.7L1.1 10.3L4.3 9.9L5.1 8.0L3.1 5.5L5.5 3.1L8.0 5.1zM10 8.5h4l1.5 1.5v4L14 15.5h-4L8.5 14v-4z',
+  'chevron-down': 'M2 8.500l3-3 7 7 7-7 3 3-10 10z',
+  'chevron-up': 'M2 15.500l10-10 10 10-3 3-7-7-7 7z',
+  'chevron-left': 'M15.500 2l3 3-7 7 7 7-3 3-10-10z',
+  trash: 'M9 2h6v3h6v3H3V5h6zM5 10h14l-1 12H6z',
+  check: 'M2.500 12.500l3-3 4 4 9-9 3 3-12 12z',
+  more: 'M3 10h4v4H3zM10 10h4v4h-4zM17 10h4v4h-4z',
+  clipboard: 'M8 2h8v3h4v17H4V5h4zM7 11v2h10v-2zM7 16v2h10v-2z',
+  // sync status (T19): the sign inside the cloud changes
+  cloud: 'M6.5 20C3.5 20 1 17.6 1 14.6c0-2.8 2.1-5.1 4.8-5.4C6.7 6.1 9.5 4 12.8 4c3.8 0 6.9 2.9 7.2 6.6 1.800.7 3 2.5 3 4.6 0 2.700-2.1 4.800-4.8 4.800z',
+  'cloud-check': 'M6.5 20C3.5 20 1 17.6 1 14.6c0-2.8 2.1-5.1 4.8-5.4C6.7 6.1 9.5 4 12.8 4c3.8 0 6.9 2.9 7.2 6.6 1.800.7 3 2.5 3 4.6 0 2.700-2.1 4.800-4.8 4.800zM7.300 13.600l1.900-1.900 2 2 4.400-4.400 1.900 1.900-6.300 6.300z',
+  'cloud-slash': 'M6.5 20C3.5 20 1 17.6 1 14.6c0-2.8 2.1-5.1 4.8-5.4C6.7 6.1 9.5 4 12.8 4c3.8 0 6.9 2.9 7.2 6.6 1.800.7 3 2.5 3 4.6 0 2.700-2.1 4.800-4.8 4.800zM7 12h10v3H7z',
+  'cloud-off': 'M6.5 20C3.5 20 1 17.6 1 14.6c0-2.8 2.1-5.1 4.8-5.4C6.7 6.1 9.5 4 12.8 4c3.8 0 6.9 2.9 7.2 6.6 1.800.7 3 2.5 3 4.6 0 2.700-2.1 4.800-4.8 4.800zM9.900 9.800L12 11.900l2.100-2.100 2.100 2.100-2.100 2.100 2.100 2.100-2.100 2.100-2.100-2.100-2.100 2.100-2.100-2.100L9.900 14l-2.100-2.100z',
+  'cloud-alert': 'M6.5 20C3.5 20 1 17.6 1 14.6c0-2.8 2.1-5.1 4.8-5.4C6.7 6.1 9.5 4 12.8 4c3.8 0 6.9 2.9 7.2 6.6 1.800.7 3 2.5 3 4.6 0 2.700-2.1 4.800-4.8 4.800zM10.600 7.500h2.800v6.500h-2.800zM10.600 15.300h2.800V18h-2.800z',
+  sync: 'M12 3a9 9 0 0 1 7 3.300V3h3v9h-9V9h4.200A5.500 5.500 0 0 0 6.800 10H3.200A9 9 0 0 1 12 3zM12 21a9 9 0 0 1-7-3.300V21H2v-9h9v3H6.800a5.500 5.500 0 0 0 10.400-1h3.600A9 9 0 0 1 12 21z',
 }
 export type IconName = keyof typeof PATHS
 
 export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
       <path d={PATHS[name]} />
     </svg>
+  )
+}
+
+/** Logo and name as text; the link or box around it sets the type. Mark: docs/designs/brand/mark.svg. */
+export function Brand() {
+  return (
+    <>
+      <svg class="brandmark" viewBox="4 8 92 80" fill="currentColor" aria-hidden="true">
+        <circle cx="50" cy="21" r="8.5" />
+        <path d="M50 31L38 32 31 30.5 25 33 20.5 29.5 21 25 24 22.5 22.5 13 11.5 13.5 11.5 23 7.5 38 11 45.5 25 45.5 33 43 39 53 41.5 62H58.5L61 53 67 43 75 45.5 89 45.5 92.5 38 88.5 23 88.5 13.5 77.5 13 76 22.5 79 25 79.5 29.5 75 33 69 30.5 62 32Z" />
+        <path d="M41.5 61.5h17L60.5 69.5h-8L50 65.5l-2.5 4h-8z" />
+        <path d="M42.8 68.5h3.4l-.5 14h-3.4zM53.8 68.5h3.4l.5 14h-3.4z" />
+        <path d="M37.8 81h7.9v3.5h-7.9zM54.3 81h7.9v3.5h-7.9z" />
+      </svg>
+      <span>Legs Tomorrow</span>
+    </>
   )
 }
 
@@ -56,8 +72,8 @@ export function RoundButton({ label, icon, ...p }: BtnProps & { label: string; i
   return <button class="round" aria-label={label} {...p}><Icon name={icon} /></button>
 }
 
-export function PillAction({ children, ...p }: BtnProps & { children: ComponentChildren }) {
-  return <button class="pill" {...p}>{children}</button>
+export function PillAction({ children, class: cls, ...p }: BtnProps & { children: ComponentChildren; class?: 'ghost' | 'line' }) {
+  return <button class={'pill' + (cls ? ` ${cls}` : '')} {...p}>{children}</button>
 }
 
 export function StatBlock({ label, value }: { label: string; value: string | number }) {

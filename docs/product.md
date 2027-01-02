@@ -1,11 +1,13 @@
-# Solo Hevy: product vision
+# Legs Tomorrow: product vision
 
 ## What it is
 A personal gym logbook for one person, used on the iPhone at the gym and in a
 desktop browser at home. You save your routines, log
-your workouts from them, and look back at what you lifted. It is inspired by the
+your workouts from them, and look back at what you lifted. What it does is inspired by the
 core of Hevy, without its free-plan limits (4 routines, 7 custom exercises,
-3 months of history).
+3 months of history). Its name and look are its own: a powerlifting meet with gym humour
+(`docs/designs/identity-v3-spec.md`). It was called "Solo Hevy" before; the repo, the URL and the
+internal identifiers keep that name, because the owner's data depends on them.
 
 ## Who
 One user: the owner. There are no other users, no sharing and no coaches. The

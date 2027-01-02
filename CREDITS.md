@@ -69,3 +69,7 @@ CC-BY-SA images remain under the same CC-BY-SA license. Author "unknown" means w
 | Plank Up-Down | Bootcamp Ideas | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [YouTube](https://www.youtube.com/watch?v=rwz0NydXNxE) | two video frames stacked, cropped and resized |
 | Pallof Press | ExperienceLifeMag | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [YouTube](https://www.youtube.com/watch?v=azJVjwZeydo) | two video frames stacked, cropped and resized |
 | Manmaker | ExperienceLifeMag | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [YouTube](https://www.youtube.com/watch?v=T8emY-GbNLk) | four video frames in a grid, cropped and resized |
+
+# Fonts
+
+Sofia Sans and Sofia Sans Extra Condensed in `public/fonts/`: Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans), [SIL Open Font License 1.1](public/fonts/OFL.txt). Latin subsets from [Fontsource](https://fontsource.org).

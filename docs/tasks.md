@@ -1653,7 +1653,7 @@ A new tab with data about finished workouts: weeks in a row, heaviest set, curio
 summary and the last 14 days, in charts that fill in when the screen opens.
 Source: `docs/designs/dashboard-spec.md` ("spec" below) and the mockup `docs/designs/dashboard.html`, from
 the owner's hand-drawn sketch.
-Status: approved by the owner (2027-01-02). Order: T45, T46, T47.
+Status: shipped (PR #13, 2027-01-02). Built in the order T45, T46, T47.
 The spec decides how it looks and moves; this file decides what the numbers mean and what gets saved.
 
 ## User decisions (2027-01-02)
@@ -1915,3 +1915,211 @@ workout, changes to Profile's weekly stats.
 - Spec section 13 is included in the criteria above and in T45.
 - The mockup computes its metrics with made-up shortcuts: take the look and the motion from it, the numbers
   from T46.
+
+---
+
+## T48. Import real workout data from the watch
+
+**Status:** Pending: blocked on the owner's test and his OK to use Intervals.icu. Do not start before both.
+**Problem:** kcal are estimated or typed by hand, although an Amazfit watch with Zepp already measures them.
+**Goal:** Real kcal, duration, average / max heart rate, and km when the watch records distance. Zero cost,
+one user, iPhone first, and the app stays a PWA.
+**Priority:** P2
+
+Researched 2027-01-02. **Not tested with a real Zepp account.**
+
+### Route: Amazfit -> Zepp -> Intervals.icu -> PWA
+- Official link: https://os.zepp.com/news/train-smarter-with-trainingpeaks-and-intervalsicu
+- API schema: https://intervals.icu/api/v1/docs (`start_date`, `elapsed_time`, `distance`, `calories`,
+  `average_heartrate`, `max_heartrate`, `source`, which includes `ZEPP`).
+- A CORS preflight from `https://davids89.github.io` with the `Authorization` header was accepted, so the PWA
+  should be able to call it without a server.
+- Free personal key, 5,000 requests a day: https://forum.intervals.icu/t/api-access-to-intervals-icu/609.
+  Terms: https://www.intervals.icu/api-terms/
+- User reports: https://forum.intervals.icu/t/amazfit-zepp-support-available/107652
+
+### The test (owner, before any code)
+1. In Zepp, note the start, duration, kcal and average heart rate of a recent strength session.
+2. Create a free Intervals.icu account. Settings > Amazfit: link activities only. Do not use Strava: its data
+   is not served by the API.
+3. Find the session there, or record a 5-minute one and open Zepp.
+4. Compare the values and note the watch model.
+5. Check the API with his own key. Never paste the key in a chat or the repo.
+
+### Open questions
+- Does his model send strength sessions with kcal and heart rate?
+- Are the kcal active or total? (Our estimate is total.)
+- Does Zepp data stay available in the API?
+- A third company would store his workouts and heart rate: this needs his OK.
+
+### Design
+- Optional `measured` object on the workout (source, id, start, end, kcal, km, heart rate). It syncs and goes
+  in the backup, with no SQL.
+- Link by time: overlap of at least 50% of the shorter session, 10 min tolerance. Ignore the activity type
+  (strength has appeared as "Run"). Do not link a session over twice the workout's length. Never add up
+  duplicates, never create workouts.
+- Precedence: typed, then measured, then estimated.
+- Write with the row's `updatedAt` + 1, after re-reading the row in the same transaction, so a real edit
+  always wins.
+- Key: typed in Settings and kept only on that device; never in sync, backup, repo or build. Risk: other
+  GitHub Pages sites of the same account share the browser origin and could read it.
+- Likely files: `src/logic.ts`, `src/db.ts`, new `src/watch.ts`, `src/settings.tsx`, `src/history.tsx`,
+  `src/dashboard.tsx`, `src/logic.test.ts`, `docs/product.md`.
+
+### Phases
+0. The test. 1. Key, fetch, automatic link, values with their source in the detail and dashboard.
+2. "Not this workout", manual link, unlinked sessions.
+
+### Fallback and rejected options
+- **Fallback:** Apple Health through an iOS Shortcut with the free Actions app (iOS 26+), run when Zepp is
+  closed, posting to a Supabase RPC with a write-only hashed token and a separate table. Less certain: what
+  Zepp writes to Health is unconfirmed. "Apple Watch Workout" triggers do not apply.
+- **Rejected:** React Native (rewrites every screen; free signing expires every 7 days); own REST server
+  (Supabase is enough); Strava API (paid subscription since June 2026); unofficial Zepp APIs; a Zepp OS app
+  (its workout history gives only start time and duration). Reconsider native only for live heart rate, a
+  watch app or a paid Apple account.
+
+---
+
+# Redesign v3: Legs Tomorrow (T49-T50)
+
+A full new look ("Meet Day") and a new visible name, so the app has its own identity. Same screens, same
+actions, same data.
+Source: `docs/designs/identity-v3-spec.md` ("spec" below), the mockup `docs/designs/identity-v3.html`, the
+stylesheet `docs/designs/identity-v3.css`, and `docs/designs/brand/` and `docs/designs/fonts/`.
+Status: approved by the owner (2027-01-02). T49 and T50 built in the working tree (2027-01-02), not committed.
+Order: T49, T50 (same files, one developer).
+Both go to `main` together, so the phone never shows half an identity.
+
+## User decisions (2027-01-02)
+- Direction A, "Meet Day". One theme.
+- Visible name "Legs Tomorrow"; "Legs Tmrw" under the iPhone icon.
+- App icon: the lifter with a huge torso and toothpick legs.
+
+## How to read the spec
+- For a value (size, colour, spacing) the CSS wins; for behaviour, the spec text wins.
+- It replaces the look criteria of older tasks (colours, glass, radii, icons). Their behaviour, touch target and
+  reduced motion criteria still apply (spec section 12).
+- **Gold:** section 2 says gold is only "go" or "you are here", but the approved CSS and section 7 also use it
+  for links, focus, warnings, banners and the mini-bar. Those are right. The rule applies to **buttons**: gold
+  fill only on the next or main action.
+
+## Shared acceptance criteria
+- [ ] **Nothing lost:** every row of the coverage table (spec section 13) is present and works as before, at
+  390 and 1280 px. States that cannot be triggered locally (sync states, sign-in code, update banner, dashboard
+  error) are checked with a temporary local stub that is not committed.
+- [ ] **Data is safe:** none of these change: IndexedDB name `solo-hevy`, its stores and version; backup format
+  and its `app: 'solo-hevy'` check; `sh-email`, `hideInstallBanner` and `sh-*` events; Supabase project, tables,
+  bucket and columns; `REPO`, `BASE`, manifest `start_url` and `scope`, site URL. The manifest still has no `id`.
+- [ ] Given data saved with the version on `main`, when this version opens on the same origin, then routines,
+  workouts, photos, body weight and a workout in progress are all there.
+- [ ] Given a backup exported with the version on `main`, when I import it, then it imports with the same counts.
+- [ ] Given I use every screen signed out, when I watch the network, then every request goes to the app's own
+  origin (Supabase only when sync is configured).
+- [ ] `npm test` and `npm run build` pass. `package.json` has no new dependency.
+
+## Out of scope (both)
+- Any behaviour change, including the optional list in spec section 15. T48. A light theme.
+- Renaming the repo, the URL, the npm package or any internal identifier.
+
+---
+
+## T49. Apply the Meet Day look to every screen
+
+**Problem:** The app still looks like a copy of Hevy.
+**Goal:** Every screen has the new colours, type, sizes, icons and motion, online and offline. The name and
+app icon stay until T50.
+**Priority:** P1
+
+### Acceptance criteria
+
+**Look**
+- [ ] At 320, 390 and 1280 px every screen matches the mockup in layout, colour, type and spacing, with no
+  sideways scroll. The name and brand mark are left for T50.
+- [ ] All 21 icons are the ones in spec section 5: solid, no stroke.
+- [ ] A 70-character exercise name wraps without clipping. At 320 px, `1140.25` is fully visible in the kg box.
+- [ ] No hard-coded colour in `style.css` outside the `:root` token blocks.
+
+**Details that need markup (spec section 9)**
+- [ ] Given a workout with unticked sets, then exactly one row has `next`: the first unticked one **as shown on
+  screen**, going round by round inside a block. With every set ticked, no row has it.
+- [ ] Given I tick, untick, add or delete a set, then `next` moves to the right row at once.
+- [ ] Finish is a white outline while any set is unticked, and gold when all are ticked. It can be tapped in
+  both cases, as today.
+- [ ] In the picker, Cancel is quiet and Create is a white outline; neither is gold.
+- [ ] Given a heaviest set whose formatted number has more than 5 characters, then it uses the `long` size and
+  fits at 320 px.
+
+**Same use**
+- [ ] Logging a set takes the same taps as before. Tick, set number, kg, reps and menus are at least 44 x 44 px.
+- [ ] Kg and reps still select their value on focus. Swipe to delete, sheets, Escape and focus return work as
+  before.
+
+**Fonts**
+- [ ] Given a build opened once, when I go offline and reload, then titles and text use the Sofia fonts
+  (`document.fonts`), and the icons show.
+- [ ] The built font URLs, preloads included, start with `/solo_hevy/`. `OFL.txt` ships next to the fonts and
+  `CREDITS.md` has a fonts line.
+
+**Accessibility**
+- [ ] `scripts/contrast.mjs` checks the pairs of spec section 2 plus `bad-text / surface-2` (mini-bar trash),
+  with both the mobile and the desktop tokens, and fails if one drops under its minimum (4.5:1 text, 3:1
+  control borders).
+- [ ] Every control has a visible focus ring, on blue and on white. The skip link works.
+- [ ] Given `prefers-reduced-motion: reduce`, then there is no scale, slide, lamp animation or spin.
+
+### Notes
+- Spec: sections 2-5, 7-11, and section 9 items 1, 3, 4, 5, 7 plus the fonts part of 6. Slices 1-3 of section 14.
+- Files: `src/style.css`, `src/ui.tsx`, `src/workout.tsx`, `src/exercises.tsx`, `src/dashboard.tsx`,
+  `scripts/contrast.mjs`, `vite.config.ts`, `index.html` (preload), `public/fonts/`, `CREDITS.md`.
+- `next`: use the order from `group(...)`, not `a.exercises`; they can differ when there are blocks.
+- `contrast.mjs` reads only the first `:root` and the old glass tokens, so it crashes with the new CSS: it has
+  to change in this task.
+- Ticked sets and lamps animate again when the workout screen is reopened, because the CSS animates on mount.
+  Same as the mockup; not a bug.
+
+---
+
+## T50. Rename the app to Legs Tomorrow with its own logo and icon
+
+**Problem:** The name, sidebar, sign-in page and icon still say "Solo Hevy" with a placeholder dumbbell.
+**Goal:** The new name, mark and icon everywhere the owner sees them, without touching any stored data.
+**Priority:** P1. Needs T49.
+
+### Acceptance criteria
+- [ ] The desktop sidebar and the desktop sign-in page show the mark plus "Legs Tomorrow" as live text. The mark
+  is hidden from screen readers, and the sidebar one still links to Home.
+- [ ] The tab title, manifest, `theme-color` and `apple-mobile-web-app-title` have the values of spec section 6.
+- [ ] The built manifest lists the 192, 512 and 512 maskable icons. They and `icon-180.png` are the files from
+  `docs/designs/brand/`, and all of them are available offline.
+- [ ] Given a file that is not a backup, when I import it, then the error says "Not a Legs Tomorrow backup" and
+  nothing changes.
+- [ ] Given I export, then the file is `legs-tomorrow-YYYY-MM-DD.json` and its content still says
+  `app: 'solo-hevy'`. Old `solo-hevy-*.json` files still import.
+- [ ] Given a search for "Solo Hevy" (that spelling) in `src/`, `index.html`, `vite.config.ts` and `README.md`,
+  then there are no matches. `solo-hevy` and `solo_hevy` remain where they are identifiers or URLs.
+- [ ] `scripts/icons.mjs`, its `icons` script and its README line are gone.
+
+### Notes
+- Spec: section 6, and section 9 items 2 and 6. Slice 4 of section 14.
+- Files: `src/main.tsx`, `src/login.tsx`, `src/ui.tsx` (one shared brand component), `src/logic.ts`,
+  `src/settings.tsx`, `vite.config.ts`, `index.html`, `public/`, `README.md`, `package.json` (script only).
+- `brand/mark.svg` is filled with `#fff`: use `currentColor` in the app.
+- The Supabase email template may show the old name. It is a dashboard setting for the owner, not code.
+
+---
+
+## Release note for the owner (T49 + T50)
+
+1. Accept "Update now" in the app. The new look arrives with a normal update.
+2. The iPhone will probably keep the old name and icon. **Not verified:** this comes from forum posts and
+   third-party guides, not from Apple.
+3. To get the new ones you may need to remove the app from the Home Screen and add it again from Safari.
+   **Removing it may delete the data on the phone.** Before that:
+   - finish or discard the workout in progress: it is not in sync or in the backup;
+   - Settings > Export, then Save, and check that the file is in Files or iCloud;
+   - Settings > Account and sync says "Synced".
+4. Then sign in again, or import the backup. Type your body weight again if you only signed in: it does not sync.
+
+**Checks that need the real iPhone (owner):** start in airplane mode with the new fonts, top and bottom safe
+areas, keyboard over the kg and reps boxes, and reading the screen in gym light.

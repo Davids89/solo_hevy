@@ -181,9 +181,9 @@ export function Picker({ onPick, onCancel }: { onPick: (e: Exercise) => void; on
   return (
     <Sheet label="Add Exercise" onClose={onCancel}>
       <div class="hdr bar3">
-        <PillAction onClick={onCancel}>Cancel</PillAction>
+        <PillAction class="ghost" onClick={onCancel}>Cancel</PillAction>
         <h1>Add Exercise</h1>
-        <PillAction onClick={() => setCreating(true)}>Create</PillAction>
+        <PillAction class="line" onClick={() => setCreating(true)}>Create</PillAction>
       </div>
       {creating ? (
         <ExerciseForm start={blank(q.trim())} isNew list={list} onSaved={onPick} onCancel={() => setCreating(false)} />

@@ -1,4 +1,4 @@
-# Solo Hevy
+# Legs Tomorrow
 
 Personal gym logbook, installable PWA for one iPhone. No backend: data lives in IndexedDB on the device. See `docs/product.md`.
 
@@ -7,7 +7,6 @@ Personal gym logbook, installable PWA for one iPhone. No backend: data lives in 
     npm run dev        # http://localhost:5173/solo_hevy/
     npm test           # node --test (pure logic in src/logic.ts)
     npm run build      # type-check + production build into dist/
-    npm run icons      # regenerate placeholder icons in public/
 
 Dev only: in the browser console run `seed(600)` to insert 600 fake workouts (not included in the build).
 

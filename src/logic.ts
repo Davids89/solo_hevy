@@ -144,6 +144,12 @@ export function group<T extends { blockId?: string }>(items: T[], blocks: Block[
   }
   return out
 }
+/** Key `exercise-set` of the first unticked set as shown on screen: cards in order, a block round by round. */
+export function firstUnticked({ exercises, blocks }: Pick<Active, 'exercises' | 'blocks'>): string | undefined {
+  for (const { items } of group(exercises.map((e, i) => ({ ...e, i })), blocks))
+    for (let k = 0; k < Math.max(...items.map((e) => e.sets.length)); k++)
+      for (const e of items) if (e.sets[k] && !e.sets[k].done) return `${e.i}-${k}`
+}
 /** Sets cut or filled with blank ones to match the rounds. */
 export const resize = <T,>(sets: T[], n: number, blank: () => T): T[] => Array.from({ length: n }, (_, i) => sets[i] ?? blank())
 /** Rounds of a block: the highest set count if they differ. */
@@ -293,7 +299,7 @@ export function validateBackup(text: string): Backup {
   } catch {
     throw new Error('Not a JSON file')
   }
-  if (!isObj(d) || d.app !== 'solo-hevy') throw new Error('Not a Solo Hevy backup')
+  if (!isObj(d) || d.app !== 'solo-hevy') throw new Error('Not a Legs Tomorrow backup')
   if (d.schemaVersion !== 1 && d.schemaVersion !== SCHEMA_VERSION) throw new Error(`Unsupported backup version: ${d.schemaVersion}`)
   if (!Array.isArray(d.exercises) || !Array.isArray(d.routines) || !Array.isArray(d.workouts))
     throw new Error('Backup is missing data')
