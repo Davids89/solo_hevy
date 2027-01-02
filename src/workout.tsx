@@ -1,7 +1,7 @@
 import { Fragment } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { clearActive, dbp, finishActive, getLive, getActive, getRow, putRow, saveActive, uid } from './db.ts'
-import { blockLabel, buildActive, cleanNum, collectLast, finishWorkout, fmtDuration, fmtKg, fmtLive, group, MAX_ROUNDS, routineChanges, setCount, unticked, updateRoutine, volume, type Active, type ASet, type Block, type Routine, type Workout as W } from './logic.ts'
+import { blockLabel, buildActive, cleanNum, collectLast, finishWorkout, firstUnticked, fmtDuration, fmtKg, fmtLive, group, MAX_ROUNDS, routineChanges, setCount, unticked, updateRoutine, volume, type Active, type ASet, type Block, type Routine, type Workout as W } from './logic.ts'
 import { ExerciseHistory, NameLink, Picker, Thumb } from './exercises.tsx'
 import { BlockInfo, EmptyState, Header, Icon, measuresValid, Menu, PillAction, RoundButton, Sheet, StatBlock, SwipeRow, WatchFields, selectAll } from './ui.tsx'
 
@@ -189,6 +189,9 @@ export function Workout() {
     edit((a) => ({ ...a, exercises: a.exercises.map((e) => (e.blockId === id ? { ...e, sets: f(e.sets) } : e)) }))
   const nextSet = (sets: ASet[]): ASet => ({ ...(sets[sets.length - 1] ?? { kg: '', reps: '' }), done: false })
 
+  const next = firstUnticked(a)
+  const rowClass = (e: Ex, k: number) => (e.sets[k].done ? 'done' : next === `${e.i}-${k}` ? 'next' : '')
+
   /** Previous, kg, reps and tick of one set. */
   const cells = (e: Ex, k: number, row: string) => {
     const s = e.sets[k]
@@ -252,7 +255,7 @@ export function Workout() {
                   {j > 0 && !!b.rest && <div class="rx">Rest {b.rest} s before the next exercise</div>}
                   <div class="wx">
                     <div class="wxn"><Thumb id={e.exerciseId} name={e.name} /><h4 class="wname">{nameLink(e, row)}</h4></div>
-                    <div class={`wset bset ${e.sets[k].done ? 'done' : ''}`}>{cells(e, k, row)}</div>
+                    <div class={`wset bset ${rowClass(e, k)}`}>{cells(e, k, row)}</div>
                   </div>
                 </Fragment>
               })}
@@ -300,8 +303,8 @@ export function Workout() {
               <Menu label={`Options for ${e.name}`} items={[{ label: 'Remove exercise', onClick: () => removeEx(e.i), danger: true }]} />
             </header>
             <div class="wset whead dim"><span>SET</span><span>PREVIOUS</span><span>KG</span><span>REPS</span><span><Icon name="check" size={16} /></span></div>
-            {e.sets.map((s, k) => (
-              <SwipeRow class={`wset ${s.done ? 'done' : ''}`} key={k} onDelete={() => delSet(k)}>
+            {e.sets.map((_, k) => (
+              <SwipeRow class={`wset ${rowClass(e, k)}`} key={k} onDelete={() => delSet(k)}>
                 <Menu label={`Set ${k + 1} options`} text={String(k + 1)} items={[{ label: 'Delete set', onClick: () => delSet(k), danger: true }]} />
                 {cells(e, k, `Set ${k + 1}`)}
               </SwipeRow>

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { exerciseHistory, fmtDay, routineChanges, unticked, updateRoutine, merge, photoPull, fitSize, buildActive, cleanNum, collectLast, finishWorkout, toNum, validateBackup, backupDue, volume, setCount, fmtLive, fmtDuration, fmtKg, fmtRelDate, recentExercises, weekSummary, errText, isNotFound, syncOverdue } from './logic.ts'
 import { blockLabel, group, resize, routineItems, validMinutes, validRest } from './logic.ts'
+import { firstUnticked } from './logic.ts'
 import { counter, dashboard, estimateKcal, fmtNum, isMeasure, readMeasure } from './logic.ts'
 import type { Active, Block, Exercise, Fact, Workout, Routine } from './logic.ts'
 
@@ -708,4 +709,15 @@ test('dashboard: nothing, one workout, deleted and future ones', () => {
   const one = dash([wo(NOW)], 78)
   noBadNumbers(one)
   assert.deepEqual([one.hasWorkouts, one.streak, one.week.workouts], [true, 1, 1])
+})
+
+test('next set: first unticked as shown, a block goes round by round', () => {
+  const ex = (done: string, blockId?: string) => ({ exerciseId: 'a', name: 'a', blockId, sets: [...done].map((d) => ({ kg: '', reps: '', done: d === 'x' })) })
+  const blocks: Block[] = [{ id: 'b', name: '' }]
+  assert.equal(firstUnticked({ exercises: [ex('xx'), ex('x-')] }), '1-1')
+  assert.equal(firstUnticked({ exercises: [ex(''), ex('xx')] }), undefined)
+  // round 1 of both exercises comes before round 2 of the first
+  assert.equal(firstUnticked({ exercises: [ex('x-', 'b'), ex('--', 'b')], blocks }), '1-0')
+  // the third exercise is shown inside the block, above the second
+  assert.equal(firstUnticked({ exercises: [ex('xx', 'b'), ex('-'), ex('x-', 'b')], blocks }), '2-1')
 })

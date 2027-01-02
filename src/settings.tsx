@@ -49,7 +49,7 @@ export function Settings() {
 
   async function build() {
     const json = JSON.stringify(await exportData())
-    const name = `solo-hevy-${dateStr(Date.now())}.json`
+    const name = `legs-tomorrow-${dateStr(Date.now())}.json`
     setFiles({ json: new File([json], name, { type: 'application/json' }), text: new File([json], name, { type: 'text/plain' }) })
     setMsg('')
   }

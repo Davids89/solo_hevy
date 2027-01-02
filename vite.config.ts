@@ -13,18 +13,19 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'prompt', // an update never reloads mid-workout
-      includeAssets: ['icon-180.png', 'exercises/*.webp'],
+      includeAssets: ['icon-180.png', 'icon-small.svg', 'exercises/*.webp', 'fonts/*'],
       manifest: {
-        name: 'Solo Hevy',
-        short_name: 'Solo Hevy',
+        name: 'Legs Tomorrow',
+        short_name: 'Legs Tmrw',
         display: 'standalone',
         scope: BASE,
         start_url: BASE,
-        background_color: '#111111',
-        theme_color: '#111111',
+        background_color: '#0C2383',
+        theme_color: '#0C2383',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

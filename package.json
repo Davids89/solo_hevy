@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test src/logic.test.ts && node scripts/contrast.mjs",
-    "icons": "node scripts/icons.mjs"
+    "test": "node --test src/logic.test.ts && node scripts/contrast.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

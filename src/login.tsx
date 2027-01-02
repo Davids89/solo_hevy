@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { authError, cleanCode, syncOverdue, validEmail } from './logic.ts'
 import { sendCode, signOut, syncEnabled, syncNow, useSyncState, useUser, verifyCode } from './sync.ts'
-import { Header, Icon, RoundButton, type IconName } from './ui.tsx'
+import { Brand, Header, Icon, RoundButton, type IconName } from './ui.tsx'
 
 const back = () => (history.length > 1 ? history.back() : (location.hash = '#/history'))
 
@@ -36,7 +36,7 @@ export function Login() {
   const ok = sent ? code.length === 6 : validEmail(email)
   return (
     <div class="login">
-      <div class="lbrand">Solo Hevy</div>
+      <div class="lbrand"><Brand /></div>
       <div class="card lcard">
         <Header title="Sign in" left={<RoundButton label="Back" icon="chevron-left" onClick={back} />} />
         <form onSubmit={submit}>
