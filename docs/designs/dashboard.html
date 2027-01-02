@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solo Hevy dashboard (mockup)</title>
+<!-- Spec: docs/designs/dashboard-spec.md. All data below is invented.
+     URL params for review: ?s=rich|thin|monday|nokcal|empty|error  &view=t45  &rm=1 (reduced motion)  &t=600 (freeze at 600 ms) -->
+<style>
+/* Tokens as in src/style.css */
+:root {
+  color-scheme: dark;
+  --bg:#000; --surface:#1c1c1e; --surface-2:#2c2c2e; --line:#2a2a2c; --line-strong:#7c7c82;
+  --fg:#fff; --dim:#9a9aa0; --acc:#0a6cdc; --acc-text:#409cff; --bad:#ff453a; --bad-text:#ff6961;
+  --glass:rgba(28,28,30,.72); --glass-blur:blur(28px) saturate(180%) brightness(.4); --pill-on:rgba(255,255,255,.10);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.07), 0 10px 30px rgba(0,0,0,.45);
+  --r-md:12px; --r-full:999px;
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust:100% }
+h1 { font-size:28px; font-weight:700; letter-spacing:-.02em; margin:4px 0 12px }
+h2 { font-size:17px; font-weight:600; margin:0 }
+h3, p, ul { margin:0; padding:0 }
+ul { list-style:none }
+button, input { font:inherit; color:inherit }
+button { background:var(--surface-2); border:1px solid transparent; border-radius:var(--r-md); min-height:44px; padding:0 14px; font-weight:500; cursor:pointer; touch-action:manipulation }
+button.pri { color:var(--fg); background:var(--acc); font-weight:600; font-size:17px; min-height:48px }
+:focus-visible { outline:2px solid var(--acc-text); outline-offset:2px }
+a { color:var(--acc-text) }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+.dim { color:var(--dim); font-size:13px }
+main { padding:12px 16px calc(max(16px, env(safe-area-inset-bottom)) + 88px); max-width:640px; margin-inline:auto }
+.card { background:var(--surface); border-radius:var(--r-md); padding:16px; margin-bottom:12px; min-width:0 }
+
+/* mockup controls: NOT part of the app */
+.mock { display:flex; flex-wrap:wrap; gap:6px; align-items:center; border:1px dashed var(--line-strong); border-radius:var(--r-md); padding:8px; margin-bottom:16px; font-size:13px; color:var(--dim) }
+.mock button { font-size:13px; padding:0 10px }
+.mock button[aria-pressed=true] { background:var(--fg); color:var(--bg) }
+.mock label { display:flex; align-items:center; gap:6px; min-height:44px; padding:0 4px }
+
+/* ---------- dashboard ---------- */
+.num { display:inline-grid; font-variant-numeric:tabular-nums }
+.num > * { grid-area:1/1 }
+.num > .sz { visibility:hidden }
+
+/* 1. top card: split by a vertical line */
+.top { display:grid; grid-template-columns:minmax(0,1fr) 1px minmax(0,1.12fr); column-gap:14px }
+.split { background:var(--line-strong); opacity:.55 }
+.streak { display:flex; flex-direction:column; min-width:0 }
+.big { font-size:clamp(72px, 24vw, 112px); font-weight:800; letter-spacing:-.06em; line-height:.86; margin:2px 0 8px -3px }
+.streak h2 { font-size:15px }
+.big.long { font-size:clamp(48px, 15vw, 88px) }   /* 100 weeks or more */
+.rackwrap { margin-top:auto; padding-top:16px }
+.rack { display:flex; gap:2px; align-items:flex-end; height:184px; border-bottom:1px solid var(--line); padding-bottom:2px }
+.wk { flex:1; min-width:0; display:flex; flex-direction:column-reverse; gap:2px }
+.wk b { display:block; border-radius:2px; background:var(--line-strong) }
+.wk.in b { background:var(--acc-text) }
+.wk.none::before { content:""; height:3px; border-radius:2px; background:var(--surface-2) }
+.wk.open { height:14px; border:1px dashed var(--line-strong); border-radius:2px }
+.rackcap { display:flex; justify-content:space-between; gap:4px; margin-top:4px }
+
+.records { min-width:0 }
+.kg { font-size:clamp(34px, 11vw, 46px); font-weight:800; letter-spacing:-.035em; line-height:1.05; margin-bottom:4px }
+.kg small, .sum small { font-size:15px; font-weight:600; letter-spacing:0; color:var(--dim); margin-left:4px }
+.exname { font-size:15px; font-weight:600; line-height:1.3; overflow-wrap:anywhere }
+.facts { border-top:1px solid var(--line); margin-top:12px; padding-top:10px }
+.facts h3 { font-size:13px; font-weight:600; color:var(--dim) }
+.facts li { margin-top:10px }
+.facts li > span { display:block }
+.fv { font-size:17px; font-weight:700; line-height:1.3; overflow-wrap:anywhere }
+.facts li > .herd { display:grid; grid-template-columns:repeat(auto-fill, 20px); gap:3px 2px; margin:5px 0 3px }
+.herd svg { display:block; width:20px; height:15px; fill:var(--acc-text) }
+.herd .ghost { fill:var(--line-strong); opacity:.4 }
+
+/* 2. weekly summary */
+.whead { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:0 8px }
+.metrics { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; margin-top:10px }
+.sum { font-size:34px; font-weight:800; letter-spacing:-.03em; line-height:1.15; white-space:nowrap }
+.cols { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); align-items:end; margin-top:6px }
+.col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-width:0 }
+.val { font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; line-height:16px; white-space:nowrap }
+.slot { width:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; border-bottom:1px solid var(--line-strong) }
+.col.future .slot { border-bottom-color:transparent }
+.day { font-size:13px; line-height:20px; color:var(--dim) }
+.col.today .day, .dl.today { color:var(--fg); font-weight:700; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px }
+/* a bar = clip window of the final height; its fill slides up inside it (transform only, stripes do not stretch) */
+.bar { width:min(24px, 68%); overflow:hidden; border-radius:4px 4px 0 0; flex:none }
+.bar > i { display:flex; flex-direction:column; gap:2px; height:100%; position:relative }
+.bar > i::after { content:""; position:absolute; left:0; right:0; top:0; height:2px; background:var(--fg); opacity:var(--cap,0) }
+.seg { display:block; flex:none }
+.seg.watch { background:var(--acc-text) }
+.seg.est { background:repeating-linear-gradient(135deg, var(--acc-text) 0 2px, transparent 2px 5px); box-shadow:inset 0 0 0 1px var(--acc-text); border-radius:3px 3px 0 0 }
+.unk { width:min(18px, 68%); height:18px; flex:none; border:1px dashed var(--line-strong); border-bottom:0; border-radius:4px 4px 0 0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; font-style:normal; color:var(--dim) }
+.legend { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:4px }
+.legend span { display:flex; align-items:center; gap:5px }
+.legend i { width:10px; height:10px; border-radius:2px }
+.legend .unk { width:11px; height:13px; border-bottom:1px dashed var(--line-strong); border-radius:2px; font-size:9px }
+.note2 { font-size:14px; color:var(--dim); margin-top:4px }
+.note2 a { display:inline-flex; align-items:center; min-height:44px }
+
+/* 3. the two cards, left wider */
+.pair { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:12px }
+.pair .card { display:flex; flex-direction:column }
+.total { font-size:24px; font-weight:800; letter-spacing:-.02em; line-height:1.2; margin-top:8px; white-space:nowrap }
+.fort { margin-top:auto }
+.wrow { margin-top:12px }
+.wrow .cols { margin-top:2px; column-gap:2px }
+.wrow .slot { height:84px }
+.wrow .bar { width:min(20px, 100%) }
+.wrow .bar > i { background:var(--acc-text) }
+.wrow .unk { width:min(18px,100%) }
+.wrow .col:first-child .val { align-self:flex-start }
+.wrow .col:last-child .val { align-self:flex-end }
+.days2 { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); column-gap:2px; text-align:center }
+.tleg { margin-top:6px }
+.muscles { margin-top:auto; padding-top:6px }
+.muscles li { margin-top:9px }
+.muscles .row { display:flex; justify-content:space-between; gap:4px; font-size:13px; line-height:1.3 }
+.muscles .row b { font-variant-numeric:tabular-nums }
+.muscles .num { justify-items:end }
+.muscles li.zero { color:var(--dim) }
+.track { height:6px; border-radius:3px; background:var(--surface-2); margin-top:3px; overflow:hidden }
+.track i { display:block; height:100% }
+.track i > u { display:block; height:100%; border-radius:0 3px 3px 0; background:var(--acc-text) }
+
+.empty { text-align:center; padding:48px 16px; color:var(--dim) }
+.empty h2 { color:var(--fg); margin:8px 0 }
+.empty p { margin:0 0 16px; font-size:14px }
+
+@media (max-width:359px) {
+  .top { column-gap:10px }
+  .card.top { padding-inline:12px }
+  .pair { gap:8px }
+  .pair .card { padding-inline:10px }
+  .rack { gap:1.5px }
+}
+/* ---------- tab bar / sidebar, as in the app ---------- */
+nav { position:fixed; z-index:40; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; background:var(--surface); border-radius:var(--r-full); padding:4px; max-width:480px; margin-inline:auto; box-shadow:var(--glass-edge) }
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) { nav { background:var(--glass); -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur) } }
+nav a { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:52px; border-radius:999px; font-size:12px; font-weight:600; color:var(--dim); text-decoration:none }
+nav a.on { color:var(--fg); background:var(--pill-on) }
+nav a.on svg { color:var(--acc-text) }
+nav .brand { display:none }
+
+@media (min-width:900px) {
+  main { max-width:none; margin:0 0 0 232px; padding:32px max(24px, calc((100vw - 232px - 720px) / 2)) }
+  nav { left:0; right:auto; top:0; bottom:0; width:232px; max-width:none; margin:0; flex-direction:column; gap:4px; padding:16px; background:var(--bg); border-right:1px solid var(--line); box-shadow:none; border-radius:0; -webkit-backdrop-filter:none; backdrop-filter:none }
+  nav .brand { display:block; flex:none; min-height:0; font-size:17px; font-weight:700; color:var(--fg); padding:0 12px; margin-bottom:12px }
+  nav a:not(.brand) { flex:none; flex-direction:row; justify-content:flex-start; gap:12px; min-height:44px; padding:0 12px; border-radius:12px; font-size:17px }
+  nav a.on { background:var(--surface-2) }
+  .card { padding:20px }
+  .top { column-gap:28px; grid-template-columns:minmax(0,1fr) 1px minmax(0,1.05fr) }
+  .big { font-size:136px }
+  .kg { font-size:52px }
+  .rack { gap:6px; height:152px }
+  .metrics { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; align-items:start }
+  .wrow .slot { height:88px }
+  .wrow .cols, .days2 { column-gap:8px }
+  .muscles li { margin-top:14px }
+}
+
+/* ---------- T45 fields ---------- */
+.phones { display:flex; flex-wrap:wrap; gap:24px; justify-content:center; align-items:flex-start }
+.phone { width:min(358px,100%); border:1px solid var(--line); border-radius:28px; padding:16px; background:var(--bg) }
+.phone > small { display:block; color:var(--dim); font-size:13px; border:1px dashed var(--line-strong); border-radius:8px; padding:4px 8px; margin-bottom:12px }
+.hdr { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; font-size:17px; font-weight:600 }
+.hdr span { min-width:44px; color:var(--acc-text) }
+.fields { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:16px; align-items:start }
+.f label { display:block; font-size:14px; color:var(--dim) }
+.f input { display:block; width:100%; min-width:0; min-height:44px; padding:10px 2px; background:transparent; border:0; border-bottom:1px solid var(--line-strong); border-radius:0; font-size:16px; font-variant-numeric:tabular-nums; caret-color:var(--fg) }
+.f input:focus-visible { outline:none; border-bottom-color:var(--fg); box-shadow:0 1px 0 var(--fg) }
+.f input::placeholder { color:var(--dim) }
+.f input[aria-invalid=true] { border-bottom-color:var(--bad) }
+.f input[aria-invalid=true]:focus-visible { box-shadow:0 1px 0 var(--bad) }
+.f p { font-size:13px; color:var(--dim); margin-top:6px }
+.f p.err { color:var(--bad-text) }
+.f p a { display:flex; align-items:center; min-height:44px }
+.stats { display:flex; gap:24px }
+.stats small { display:block; font-size:13px; color:var(--dim) }
+.stats b { font-size:20px; font-weight:600; font-variant-numeric:tabular-nums }
+.wide { width:100% }
+</style>
+
+<main id="main"></main>
+
+<nav aria-label="Main">
+  <a class="brand" href="#">Solo Hevy</a>
+  <a href="#" data-i="home">Home</a>
+  <a href="#" data-i="dumbbell">Workout</a>
+  <a href="#" data-i="dashboard" class="on" aria-current="page">Dashboard</a>
+  <a href="#" data-i="person">Profile</a>
+</nav>
+
+<script>
+const ICONS = {
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  dumbbell: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
+  person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  dashboard: 'M4 4h16v6H4zM12 4v6M4 14h8v6H4zM15 14h5v6h-5z',   // NEW: the screen's own layout
+}
+const icon = (n, s = 24) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`
+document.querySelectorAll('nav a[data-i]').forEach((a) => a.insertAdjacentHTML('afterbegin', icon(a.dataset.i)))
+
+const ELEPHANT = 'M8.5 1.5c1.9-1 4.4-.9 5.9.3 4.6-.2 8.1 2.5 8.1 7v3.4c0 .7.3 1.1.9 1.3-.9 1-2.5.5-2.5-1.1V11l-.5 6.5h-3.2l-.3-3.6h-4l-.3 3.6H9.4l-.5-5c-1.1-.4-2-1.1-2.6-2.1-.3 1.6-.2 3.5.4 5.3.3.9-.3 1.6-1.2 1.5-1.9-.3-3.2-3-3.4-6C1.8 5.5 4.5 1.8 8.5 1.5z'
+
+/* ================= invented data, then the metrics (what T46 returns) ================= */
+const D = (m, d, y = 2027) => new Date(y, m - 1, d)
+const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+const monday = (d) => add(d, -((d.getDay() + 6) % 7))
+const dayDiff = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5)
+const NF = (v, dec = 1) => new Intl.NumberFormat('en-GB', { maximumFractionDigits: dec, useGrouping: 'always' }).format(v)
+const dm = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const range = (a, b) => a.getMonth() === b.getMonth() ? `${a.getDate()}–${dm(b)}` : `${dm(a)} – ${dm(b)}`
+const dur = (min) => { const m = Math.round(min); return m < 60 ? `${m}min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}min` }   // fmtDuration
+const N1 = (v) => v.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const GROUPS = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Core', 'Other']
+
+const T = {
+  push: { sets: { Chest: 7, Shoulders: 5, Arms: 4 }, kg: 2900, main: 'Bench Press', met: 3.5 },
+  pull: { sets: { Back: 8, Arms: 5, Core: 3 }, kg: 3150, main: 'Lat Pulldown', met: 3.5 },
+  legs: { sets: { Legs: 12, Core: 3 }, kg: 4300, main: 'Squat', met: 3.5 },
+  circuit: { sets: { Legs: 4, Core: 4, Other: 4 }, kg: 900, main: 'Kettlebell Swing', met: 5 },
+  run: { sets: { Other: 1 }, kg: 0, main: 'Treadmill Run', met: 8 },
+}
+const W = (date, type, min, extra = {}) => ({ date, ...T[type], type, min, ...extra })
+
+function richWorkouts() {
+  const out = []
+  const first = D(12, 21, 2026)                   // Monday, 12 weeks before the week of 15 Mar
+  const perWeek = [3, 2, 4, 0, 3, 3, 4, 2, 5, 4]  // weeks 1..10; 11..13 are explicit below
+  const slots = [1, 3, 0, 4, 5]                   // Tuesday first: it ends up the favourite day
+  const types = ['push', 'pull', 'legs', 'circuit', 'push']
+  perWeek.forEach((n, w) => { for (let i = 0; i < n; i++) out.push(W(add(first, w * 7 + slots[i]), types[(i + w) % (w % 3 ? 4 : 5)], 48 + ((w * 7 + i * 13) % 27))) })
+  out.push(
+    W(D(3, 2), 'pull', 58), W(D(3, 4), 'push', 63), W(D(3, 6), 'legs', 71),
+    W(D(3, 8), 'push', 55, { kcal: 388 }), W(D(3, 10), 'pull', 62, { km: 1.5 }), W(D(3, 11), 'circuit', 44, { kcal: 356, km: 3.1 }), W(D(3, 13), 'legs', null),
+    W(D(3, 15), 'push', 61, { kcal: 412, km: 1.2 }), W(D(3, 16), 'run', 32, { km: 5.2 }), W(D(3, 18), 'legs', 66, { kcal: 468 }), W(D(3, 18), 'run', 22, { km: 3.4 }),
+  )
+  return out
+}
+const HEAVY = { kg: 142.5, name: 'Deadlift', date: D(2, 12) }
+const STATES = {
+  rich: { today: D(3, 19), body: 78, workouts: richWorkouts(), heavy: HEAVY, best: 15 },
+  monday: { today: D(3, 22), body: 78, workouts: richWorkouts(), heavy: HEAVY, best: 15 },
+  nokcal: { today: D(3, 19), body: 0, workouts: richWorkouts().map(({ kcal, ...w }) => w), heavy: HEAVY, best: 15 },
+  thin: { today: D(3, 19), body: 78, heavy: { kg: 60, name: 'Squat', date: D(3, 8) }, best: 2, distinct: 11, common: ['Plank', 2], workouts: [
+    W(D(3, 8), 'legs', 52, { kg: 1980, sets: { Legs: 9, Core: 3 } }), W(D(3, 16), 'pull', null, { kg: 1660, sets: { Back: 6, Arms: 3, Core: 2 } }), W(D(3, 18), 'push', 41, { kg: 1600, sets: { Chest: 5, Shoulders: 3, Arms: 3 } })] },
+}
+
+function metrics(s) {
+  const now = s.today, wk0 = monday(now)
+  const weekIdx = (d) => Math.round(dayDiff(monday(d), wk0) / 7)          // 0 = this week
+  const done = s.workouts.filter((w) => dayDiff(w.date, now) >= 0)
+  const weeks = Array.from({ length: 13 }, (_, i) => done.filter((w) => weekIdx(w.date) === 12 - i).length)
+  let streak = 0
+  for (let i = weeks[12] ? 12 : 11; i >= 0 && weeks[i]; i--) streak++
+  const recent = done.filter((w) => weekIdx(w.date) <= 12)
+
+  const facts = []
+  const lifted = recent.reduce((a, w) => a + w.kg, 0)
+  if (lifted) facts.push({ kind: 'lifted', kg: lifted })
+  const count = {}; recent.forEach((w) => (count[w.main] = (count[w.main] || 0) + 1))
+  const common = s.common || Object.entries(count).sort((a, b) => b[1] - a[1])[0]
+  if (common && common[1] >= 2) facts.push({ kind: 'common', name: common[0], n: common[1] })
+  if (recent.length >= 4) {
+    const by = [0, 0, 0, 0, 0, 0, 0]; recent.forEach((w) => by[w.date.getDay()]++)
+    const top = Math.max(...by), days = by.flatMap((n, i) => (n === top ? [i] : []))
+    if (days.length <= 2) facts.push({ kind: 'day', days: days.map((i) => add(D(3, 14), i).toLocaleDateString('en-GB', { weekday: days.length > 1 ? 'short' : 'long' })) })
+  }
+  if (recent.length) facts.push({ kind: 'distinct', n: s.distinct || 23 })
+
+  const kcalOf = (w) => w.kcal ? { watch: w.kcal } : s.body && w.min ? { est: Math.round(w.met * s.body * w.min / 60 / 10) * 10 } : { unk: 1 }
+  const weekOf = (start) => Array.from({ length: 7 }, (_, i) => {
+    const date = add(start, i), ws = done.filter((w) => !dayDiff(date, w.date))
+    const d = { date, n: ws.length, watch: 0, est: 0, unk: 0, km: 0, hasKm: false, future: dayDiff(now, date) > 0, today: !dayDiff(now, date) }
+    ws.forEach((w) => { const k = kcalOf(w); d.watch += k.watch || 0; d.est += k.est || 0; d.unk += k.unk || 0; if (w.km) { d.km += w.km; d.hasKm = true } })
+    return d
+  })
+  const week = weekOf(wk0), last = weekOf(add(wk0, -7))
+  const sumK = (l) => l.reduce((a, d) => a + d.watch + d.est, 0)
+  const sumKm = (l) => l.some((d) => d.hasKm) ? l.reduce((a, d) => a + d.km, 0) : null
+
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const date = add(now, i - 13), ws = done.filter((w) => !dayDiff(date, w.date))
+    return { date, n: ws.length, min: ws.reduce((a, w) => a + (w.min || 0), 0), today: i === 13 }
+  })
+  const in14 = done.filter((w) => dayDiff(w.date, now) < 14)
+  const muscles = GROUPS.map((g) => [g, in14.reduce((a, w) => a + (w.sets[g] || 0), 0)])
+
+  return {
+    now, wk0, weeks, streak, best: Math.max(s.best, streak), heavy: s.heavy, facts: facts.slice(0, 3), body: s.body,
+    week, kcal: sumK(week), weekCount: week.reduce((a, d) => a + d.n, 0), unk: week.reduce((a, d) => a + d.unk, 0), anyEst: week.some((d) => d.est),
+    lastKcal: last.some((d) => d.n) && !sumK(last) ? null : sumK(last), lastEst: last.some((d) => d.est),
+    km: sumKm(week), lastKm: sumKm(last), days, time: days.reduce((a, d) => a + d.min, 0), count14: in14.length, muscles,
+  }
+}
+
+/* ================= motion: one clock per card, every mark and number is a function of t ================= */
+const ease = (p) => 1 - (1 - p) ** 3
+const clamp = (p) => Math.max(0, Math.min(1, p))
+const at = (t, delay, d) => ease(clamp((t - delay) / d))
+const BASE = [0, 350, 700]                             // earliest start of each card, ms after the data is read
+let cards = [], raf = 0, io = null
+function track(c, end, fn) { cards[c].end = Math.max(cards[c].end, end); cards[c].fx.push(fn) }
+const paint = (c, t) => c.fx.forEach((f) => f(t))
+function stop() { cancelAnimationFrame(raf); raf = 0; io && io.disconnect() }
+
+function play({ reduced, freeze, slow }) {
+  stop()
+  if (reduced) return cards.forEach((c) => paint(c, Infinity))
+  if (freeze != null) return cards.forEach((c, i) => paint(c, Math.max(0, freeze - BASE[i])))
+  const t0 = performance.now(), k = slow ? 4 : 1
+  cards.forEach((c) => { c.start = null; c.done = false; paint(c, 0) })
+  const tick = (now) => {
+    let busy = false
+    for (const c of cards) {
+      if (c.start == null || c.done) continue
+      const t = Math.max(0, (now - c.start) / k)
+      paint(c, t)
+      if (t >= c.end) c.done = true; else busy = true
+    }
+    raf = busy ? requestAnimationFrame(tick) : 0
+  }
+  // a card starts when it is first on screen, never before its place in the cascade
+  io = new IntersectionObserver((es) => {
+    for (const e of es) {
+      const i = cards.findIndex((c) => c.el === e.target)
+      if (e.isIntersecting && cards[i].start == null) { cards[i].start = Math.max(performance.now(), t0 + BASE[i] * k); io.unobserve(e.target) }
+    }
+    if (!raf) raf = requestAnimationFrame(tick)
+  }, { rootMargin: '0px 0px -120px 0px' })   // its big number must be clear of the tab bar
+  cards.forEach((c) => io.observe(c.el))
+}
+
+/* number: box sized by the final text (no layout shift), final value for screen readers */
+const num = (final, sr = final, unit = '') => `<span class="num" aria-hidden="true"><span><span class="live">0</span>${unit}</span><span class="sz">${final}${unit}</span></span><span class="sr">${sr}</span>`
+const live = (root, sel) => root.querySelector(sel + ' .live')
+const pop = (el, p, dy) => { el.style.opacity = p; el.style.transform = p < 1 ? `translateY(${dy * (1 - p)}px)` : '' }
+const grow = (bar, t, delay, d) => {                   // slide the fill up + a white cap that fades once it lands
+  const i = bar.firstElementChild, p = at(t, delay, d)
+  i.style.transform = `translateY(${(1 - p) * 100}%)`
+  i.style.setProperty('--cap', t <= delay ? 0 : .9 * (1 - clamp((t - delay - d * .6) / 350)))
+}
+
+/* ================= screen ================= */
+const wide = () => matchMedia('(min-width:900px)').matches
+function render(m) {
+  const app = document.getElementById('dash')
+  app.innerHTML = `<section class="card top" aria-label="Streak and records">${streakHTML(m)}<div class="split"></div>${recordsHTML(m)}</section>
+    <section class="card" aria-labelledby="hw">${weekHTML(m)}</section>
+    <div class="pair">${timeHTML(m)}${musclesHTML(m)}</div>`
+  const [top, wk] = app.querySelectorAll(':scope > section')
+  cards = [top, wk, app.querySelector('.pair')].map((el) => ({ el, end: 0, fx: [] }))
+  motionTop(m, top); motionWeek(m, wk); motionBottom(m, app.querySelector('.pair'))
+}
+
+function streakHTML(m) {
+  const max = Math.max(1, ...m.weeks), unit = Math.min(30, Math.floor(((wide() ? 148 : 180) - 2 * (max - 1)) / max))
+  const from = 13 - m.streak - (m.weeks[12] ? 0 : 1)      // first column of the current streak
+  const cols = m.weeks.map((n, i) => {
+    if (i === 12 && !n) return '<div class="wk open"></div>'
+    return `<div class="wk${n ? (m.streak && i >= from ? ' in' : '') : ' none'}">${`<b style="height:${unit}px"></b>`.repeat(n)}</div>`
+  }).join('')
+  const best = m.streak === 0 ? `Best: ${m.best}` : m.streak >= m.best ? 'Your best so far' : `Best: ${m.best}`
+  return `<div class="streak">
+    <p class="big${m.streak > 99 ? ' long' : ''}">${num(m.streak, `${m.streak} ${m.streak === 1 ? 'week' : 'weeks'} in a row. ${best}.`)}</p>
+    <h2 aria-hidden="true">${m.streak === 1 ? 'week in a row' : 'weeks in a row'}</h2>
+    <p class="dim" aria-hidden="true">${best}</p>
+    <div class="rackwrap">
+      <div class="rack" role="img" aria-label="Workouts per week, last 13 weeks, oldest first: ${m.weeks.join(', ')}. The last one is this week.">${cols}</div>
+      <div class="rackcap dim" aria-hidden="true"><span>13 weeks</span><span>now</span></div>
+    </div></div>`
+}
+
+const eleph = (cls = '') => `<svg class="${cls}" viewBox="0 0 24 18"><path d="${ELEPHANT}"/></svg>`
+function herdOf(kg) {
+  const n = kg / 6000, per = [1, 5, 25, 125].find((x) => n / x <= 30) || 625, shapes = n / per
+  return { n, per, full: Math.floor(shapes), part: shapes - Math.floor(shapes) }
+}
+function recordsHTML(m) {
+  const h = m.heavy
+  const facts = m.facts.map((f) => {
+    if (f.kind === 'lifted') {
+      let herd = ''
+      if (f.kg >= 6000) {
+        const e = herdOf(f.kg)
+        const partial = e.part > .05 ? `<span style="display:block;position:relative">${eleph('ghost')}<span style="position:absolute;top:0;left:0;bottom:0;overflow:hidden;width:${e.part * 20}px">${eleph()}</span></span>` : ''
+        herd = `<span class="herd" aria-hidden="true">${`<span>${eleph()}</span>`.repeat(e.full)}${partial}</span>
+          <span class="dim">${num(N1(e.n), N1(e.n), ' elephants')}${e.per > 1 ? ` (1 shape = ${e.per})` : ''}</span>`
+      }
+      return `<li data-f="lifted"><span class="dim">Weight lifted</span><span class="fv">${num(NF(f.kg), NF(f.kg) + ' kg', ' kg')}</span>${herd}</li>`
+    }
+    if (f.kind === 'common') return `<li><span class="dim">Most done</span><span class="fv">${f.name}</span><span class="dim">in ${f.n} workouts</span></li>`
+    if (f.kind === 'day') return `<li><span class="dim">Favourite day</span><span class="fv">${f.days.join(' and ')}</span></li>`
+    return `<li><span class="dim">Different exercises</span><span class="fv">${f.n}</span></li>`
+  }).join('')
+  const heavy = h
+    ? `<p class="kg">${num(NF(h.kg, 2), NF(h.kg, 2) + ' kg', '<small>kg</small>')}</p>
+    <p class="exname" data-f="who">${h.name}</p><p class="dim" data-f="who">${dm(h.date)}${h.date.getFullYear() === m.now.getFullYear() ? '' : ' ' + h.date.getFullYear()}</p>`
+    : '<p class="exname">No weights logged yet</p>'
+  return `<div class="records">
+    <p class="dim">Heaviest set, all time</p>${heavy}
+    <div class="facts"><h3>Last 3 months</h3>${facts ? `<ul>${facts}</ul>` : '<p class="dim">No workouts in this time.</p>'}</div></div>`
+}
+function motionTop(m, el) {
+  // weeks land oldest first; the streak number is the count of streak columns that have landed
+  const cols = [...el.querySelectorAll('.wk')], lit = cols.filter((c) => c.classList.contains('in'))
+  const big = live(el, '.big')
+  cols.forEach((c, i) => {
+    const blocks = [...c.children]
+    if (blocks.length) blocks.forEach((b, j) => track(0, i * 55 + j * 40 + 300, (t) => pop(b, at(t, i * 55 + j * 40, 300), -10)))
+    else track(0, i * 55 + 300, (t) => (c.style.opacity = at(t, i * 55, 300)))
+  })
+  track(0, 13 * 55 + 300, (t) => {
+    const done = lit.length ? lit.reduce((a, c) => a + at(t, cols.indexOf(c) * 55, 300), 0) / lit.length : 1
+    big.textContent = Math.round(m.streak * done)
+  })
+  if (m.heavy) {
+    const kg = live(el, '.kg'), dec = (String(m.heavy.kg).split('.')[1] || '').length   // count with the final number of decimals
+    track(0, 1050, (t) => (kg.textContent = (m.heavy.kg * at(t, 150, 900)).toLocaleString('en-GB', { maximumFractionDigits: dec, minimumFractionDigits: dec })))
+  }
+  el.querySelectorAll('[data-f=who]').forEach((n) => track(0, 1150, (t) => (n.style.opacity = at(t, 850, 300))))
+  el.querySelectorAll('.facts li').forEach((li, i) => {
+    const d = 350 + i * 220
+    track(0, d + 300, (t) => pop(li, at(t, d, 300), 6))
+    if (li.dataset.f !== 'lifted') return
+    const total = m.facts.find((f) => f.kind === 'lifted').kg, out = li.querySelector('.live')
+    const herdOut = li.querySelector('.herd + span .live')
+    track(0, d + 1100, (t) => {
+      const kg = Math.round(total * at(t, d, 1100))
+      out.textContent = NF(kg)
+      if (herdOut) herdOut.textContent = N1(kg / 6000)
+    })
+    const shapes = li.querySelectorAll('.herd > *'), per = (total >= 6000 ? herdOf(total).per : 1) * 6000
+    shapes.forEach((s, j) => {
+      // shape j appears when the counting kg passes j x 6,000 (inverse of the ease curve)
+      const when = d + 1100 * (1 - Math.cbrt(1 - Math.min(1, j * per / total)))
+      track(0, when + 220, (t) => pop(s, at(t, when, 220), 5))
+    })
+  })
+}
+
+function weekHTML(m) {
+  const letters = (d) => d.date.toLocaleDateString('en-GB', { weekday: 'narrow' })
+  const cls = (d) => `col${d.future ? ' future' : ''}${d.today ? ' today' : ''}`
+  const say = (d, txt) => `${d.date.toLocaleDateString('en-GB', { weekday: 'long' })}: ${d.future ? 'not yet' : txt}`
+  const maxK = Math.max(1, ...m.week.map((d) => d.watch + d.est))
+  const H = 72
+  const kcalCols = m.week.map((d) => {
+    const v = d.watch + d.est
+    let mark = '', label = ''
+    if (v) {
+      const h = Math.max(6, Math.round(H * v / maxK))
+      const both = d.watch && d.est
+      const hw = both ? Math.round((h - 2) * d.watch / v) : h
+      mark = `<div class="bar" style="height:${h}px"><i>${d.est ? `<span class="seg est" style="height:${both ? h - 2 - hw : h}px"></span>` : ''}${d.watch ? `<span class="seg watch" style="height:${hw}px"></span>` : ''}</i></div>`
+      label = `${d.est ? '≈' : ''}${NF(v)}`
+    } else if (d.unk) mark = '<div class="unk">?</div>'
+    return `<div class="${cls(d)}"><div class="slot" style="height:${H + 16}px"><span class="val">${label}</span>${mark}</div><span class="day">${letters(d)}</span></div>`
+  }).join('')
+  const kcalSR = m.week.map((d) => say(d, d.watch + d.est ? `${d.est ? 'about ' : ''}${NF(d.watch + d.est)} kilocalories${d.est && d.watch ? ', partly estimated' : d.est ? ', estimated' : ', from watch'}${d.unk ? `, ${d.unk} workout without data` : ''}` : d.unk ? 'trained, no data' : 'rest')).join('; ')
+  const legend = [
+    m.week.some((d) => d.watch) && '<span><i style="background:var(--acc-text)"></i>From watch</span>',
+    m.anyEst && '<span><i class="seg est"></i>≈ Estimated</span>',
+    m.week.some((d) => d.unk && !(d.watch + d.est)) && '<span><i class="unk">?</i>No data</span>',
+  ].filter(Boolean)
+  const lastK = m.lastKcal == null ? '–' : (m.lastEst ? '≈ ' : '') + NF(m.lastKcal) + ' kcal'
+  let kcal
+  if (!m.weekCount) kcal = `<p class="sum">0<small>kcal</small></p><p class="note2">No workouts yet this week.</p>`
+  else if (!m.kcal) kcal = `<p class="sum">–<small>kcal</small></p>` + (m.body
+    ? `<p class="note2">No calories for this week's workouts.</p>`
+    : `<p class="note2">Calories are estimated from your body weight.<br><a href="#">Add it in Settings</a></p>`)
+  else kcal = `<p class="sum" data-k>${m.anyEst ? '<span aria-hidden="true">≈ </span>' : ''}${num(NF(m.kcal), `${m.anyEst ? 'about ' : ''}${NF(m.kcal)} kilocalories`, '<small>kcal</small>')}</p>
+    <div class="cols kc" role="img" aria-label="Calories per day this week. ${kcalSR}.">${kcalCols}</div>
+    ${legend.length ? `<div class="legend dim">${legend.join('')}</div>` : ''}
+    ${m.unk ? `<p class="dim">${m.unk} workout${m.unk > 1 ? 's' : ''} not counted</p>` : ''}
+    ${m.unk && !m.body ? '<p class="note2"><a href="#">Add your body weight to estimate</a></p>' : ''}`
+
+  const maxKm = Math.max(1, ...m.week.map((d) => d.km))
+  const HK = wide() ? H : 40
+  const kmCols = m.week.map((d) => `<div class="${cls(d)}"><div class="slot" style="height:${HK + 16}px"><span class="val">${d.hasKm ? NF(d.km) : ''}</span>${d.hasKm ? `<div class="bar" style="height:${Math.max(4, Math.round(HK * d.km / maxKm))}px"><i><span class="seg watch" style="height:100%"></span></i></div>` : ''}</div><span class="day">${letters(d)}</span></div>`).join('')
+  const lastKm = m.lastKm == null ? '–' : NF(m.lastKm) + ' km'
+  const km = m.km == null
+    ? `<p class="sum">–<small>km</small></p><p class="note2">No distance typed this week.</p>`
+    : `<p class="sum" data-m>${num(NF(m.km), NF(m.km) + ' kilometres', '<small>km</small>')}</p>
+       <div class="cols km" role="img" aria-label="Distance per day this week. ${m.week.map((d) => say(d, d.hasKm ? `${NF(d.km)} kilometres` : 'no distance')).join('; ')}.">${kmCols}</div>`
+
+  return `<div class="whead"><h2 id="hw">Weekly summary</h2><span class="dim">${range(m.wk0, add(m.wk0, 6))}</span></div>
+    <div class="metrics">
+      <div>${kcal}<p class="dim">Last week: ${lastK}</p></div>
+      <div>${km}<p class="dim">Last week: ${lastKm}</p></div>
+    </div>`
+}
+function motionWeek(m, el) {
+  // each day's bar and its share of the total run on the same clock: the total is the bars being added up
+  for (const [cls, sel, delay0, value, fmt] of [
+    ['.kc', '[data-k]', 0, (d) => d.watch + d.est, (v) => NF(Math.round(v))],
+    ['.km', '[data-m]', 260, (d) => d.km, (v) => NF(v)],
+  ]) {
+    const cols = [...el.querySelectorAll(`${cls} .col`)]
+    if (!cols.length) continue
+    const out = live(el, sel), delay = (i) => delay0 + i * 110
+    cols.forEach((c, i) => {
+      const bar = c.querySelector('.bar'), unk = c.querySelector('.unk'), val = c.querySelector('.val')
+      if (bar) track(1, delay(i) + 900, (t) => grow(bar, t, delay(i), 520))
+      if (unk) track(1, delay(i) + 300, (t) => (unk.style.opacity = at(t, delay(i), 300)))
+      track(1, delay(i) + 600, (t) => pop(val, at(t, delay(i) + 320, 260), 4))
+    })
+    track(1, delay(6) + 520, (t) => (out.textContent = fmt(m.week.reduce((a, d, i) => a + value(d) * at(t, delay(i), 520), 0))))
+  }
+}
+
+function timeHTML(m) {
+  const max = Math.max(1, ...m.days.map((d) => d.min))
+  const longest = m.days.reduce((a, d, i) => (d.min >= m.days[a].min ? i : a), 0)
+  const H = wide() ? 70 : 66
+  const col = (d, i) => {
+    let mark = ''
+    if (d.min) mark = `<div class="bar" style="height:${Math.max(6, Math.round(H * d.min / max))}px"><i></i></div>`
+    else if (d.n) mark = '<div class="unk">?</div>'
+    return `<div class="col"><div class="slot">${i === longest && d.min ? `<span class="val">${d.min}min</span>` : ''}${mark}</div></div>`
+  }
+  const row = (a) => `<div class="wrow"><p class="dim">${range(m.days[a].date, m.days[a + 6].date)}</p><div class="cols">${m.days.slice(a, a + 7).map((d, j) => col(d, a + j)).join('')}</div></div>`
+  const sr = m.days.map((d) => `${dm(d.date)}: ${d.min ? d.min + ' minutes' : d.n ? 'trained, time unknown' : 'rest'}`).join('; ')
+  return `<section class="card" aria-labelledby="ht"><h2 id="ht">Time</h2><p class="dim">Last 14 days</p>
+    <p class="total" data-t>${num(dur(m.time))}</p><p class="dim">${m.count14} workout${m.count14 === 1 ? '' : 's'}</p>
+    <div class="fort"><div role="img" aria-label="Training time per day, last 14 days, total ${dur(m.time)}. ${sr}.">${row(0)}${row(7)}
+      <div class="days2" aria-hidden="true">${m.days.slice(7).map((d) => `<span class="dl dim${d.today ? ' today' : ''}">${d.date.toLocaleDateString('en-GB', { weekday: 'narrow' })}</span>`).join('')}</div></div>
+    ${m.days.some((d) => d.n && !d.min) ? '<div class="legend dim tleg"><span><i class="unk">?</i>Time unknown</span></div>' : ''}</div></section>`
+}
+function musclesHTML(m) {
+  const max = Math.max(1, ...m.muscles.map((x) => x[1]))
+  const total = m.muscles.reduce((a, x) => a + x[1], 0)
+  return `<section class="card" aria-labelledby="hm"><h2 id="hm">Sets<span class="sr"> by muscle</span></h2><p class="dim">Last 14 days</p>
+    <p class="total" data-s>${num(NF(total))}</p><p class="dim">by muscle</p>
+    <ul class="muscles">${m.muscles.map(([g, n]) => `<li class="${n ? '' : 'zero'}"><div class="row"><span>${g}</span><b>${num(n)}</b></div><div class="track" aria-hidden="true"><i style="width:${n / max * 100}%"><u></u></i></div></li>`).join('')}</ul></section>`
+}
+function motionBottom(m, el) {
+  const cols = [...el.querySelectorAll('.wrow .col')], delay = (i) => i * 55
+  cols.forEach((c, i) => {
+    const bar = c.querySelector('.bar'), unk = c.querySelector('.unk'), val = c.querySelector('.val')
+    if (bar) track(2, delay(i) + 900, (t) => grow(bar, t, delay(i), 460))
+    if (unk) track(2, delay(i) + 300, (t) => (unk.style.opacity = at(t, delay(i), 300)))
+    if (val) track(2, delay(i) + 600, (t) => pop(val, at(t, delay(i) + 340, 260), 4))
+  })
+  const time = live(el, '[data-t]')
+  track(2, delay(13) + 460, (t) => (time.textContent = dur(m.days.reduce((a, d, i) => a + d.min * at(t, delay(i), 460), 0))))
+  const rows = [...el.querySelectorAll('.muscles li')], d = (i) => 150 + i * 90
+  rows.forEach((li, i) => {
+    const bar = li.querySelector('.track u'), out = li.querySelector('.live'), n = m.muscles[i][1]
+    track(2, d(i) + 560, (t) => { const p = at(t, d(i), 560); bar.style.transform = `translateX(${(p - 1) * 100}%)`; out.textContent = Math.round(n * p) })
+  })
+  const sets = live(el, '[data-s]')
+  track(2, d(6) + 560, (t) => (sets.textContent = NF(m.muscles.reduce((a, x, i) => a + Math.round(x[1] * at(t, d(i), 560)), 0))))
+}
+
+const emptyState = (title, text, action) => `<div class="empty">${icon('dumbbell', 40)}<h2>${title}</h2><p>${text}</p><button class="pri">${action}</button></div>`
+
+/* ================= T45: finish sheet, workout detail, Settings ================= */
+const field = (id, label, value, { mode = 'decimal', help = '', err = '', ph = '' } = {}) => `<div class="f"><label for="${id}">${label}</label>
+  <input id="${id}" inputmode="${mode}" value="${value}" placeholder="${ph}" ${err ? 'aria-invalid="true"' : ''} ${err || help ? `aria-describedby="${id}-d"` : ''}>
+  ${err ? `<p class="err" id="${id}-d" role="alert">${err}</p>` : help ? `<p id="${id}-d">${help}</p>` : ''}</div>`
+const pairF = (a, b) => `<div class="card"><div class="fields">${a}${b}</div></div>`
+const statsF = '<div class="card stats"><span><small>Time</small><b>58min</b></span><span><small>Volume</small><b>3,150 kg</b></span><span><small>Sets</small><b>16</b></span></div>'
+const sheet = (note, k, km) => `<div class="phone"><small>${note}</small><div class="hdr"><span>Back</span>Finish workout<span></span></div>${statsF}${pairF(k, km)}<button class="pri wide">Finish workout</button></div>`
+const detail = (note, k, km) => `<div class="phone"><small>${note}</small><div class="hdr"><span>&lsaquo;</span>Push day<span></span></div><p class="dim">19/03/2027, 18:05 · 58min</p><br>${pairF(k, km)}<div class="card dim">Exercises, as today</div><button class="pri">Save changes</button></div>`
+const settings = (note, f) => `<div class="phone"><small>${note}</small><div class="hdr"><span>&lsaquo;</span>Settings<span></span></div><div class="card dim">Account, as today</div><div class="card"><h2 style="margin-bottom:10px">Body</h2>${f}</div><div class="card dim">Backup, as today</div></div>`
+const HELP = 'Used to estimate calories. Stays on this device and in your backup.'
+function t45() {
+  return `<div class="phones">
+    ${sheet('Finish sheet as it opens. No field is focused.', field('a', 'Kcal from my watch', '', { mode: 'numeric', help: 'Use total calories', ph: 'Optional' }), field('b', 'Distance (km)', '', { ph: 'Optional' }))}
+    ${sheet('Finish sheet: both out of range, after tapping Finish', field('c', 'Kcal from my watch', '8000', { mode: 'numeric', err: 'Enter 1 to 5000' }), field('d', 'Distance (km)', '12,345', { err: 'Up to 300, at most 2 decimals' }))}
+    ${detail('Detail: no typed kcal, estimate known', field('e', 'Kcal from my watch', '', { mode: 'numeric', help: '≈ 310 kcal estimated' }), field('f', 'Distance (km)', '2.5'))}
+    ${detail('Detail: no body weight', field('g', 'Kcal from my watch', '', { mode: 'numeric', help: '<a href="#">Add body weight in Settings</a>' }), field('h', 'Distance (km)', '', { ph: 'Optional' }))}
+    ${settings('Settings: saved on leaving the field', field('i', 'Body weight (kg)', '78', { help: HELP }))}
+    ${settings('Settings: invalid, the old value is kept', field('j', 'Body weight (kg)', '7', { err: 'Enter 30 to 300, at most 1 decimal. Still using 78 kg.' }))}
+  </div>`
+}
+
+/* ================= mockup controls ================= */
+const q = new URLSearchParams(location.search)
+const ui = { s: q.get('s') || 'rich', view: q.get('view') || 'dash', rm: q.has('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches, slow: false, freeze: q.has('t') ? +q.get('t') : null }
+const main = document.getElementById('main')
+main.innerHTML = `<div class="mock" role="group" aria-label="Mockup controls">Mockup only:
+  ${[['rich', 'Rich'], ['thin', 'Thin'], ['empty', 'Empty'], ['monday', 'Monday'], ['nokcal', 'No body weight'], ['error', 'Read error']].map(([k, l]) => `<button data-s="${k}">${l}</button>`).join('')}
+  <button data-view="t45">T45 fields</button> <button id="replay">Replay</button>
+  <label><input type="checkbox" id="slow">4x slower</label><label><input type="checkbox" id="rm">Reduced motion</label></div>
+  <h1></h1><div id="dash"></div>`
+function show() {
+  stop()
+  document.querySelectorAll('.mock button[data-s]').forEach((b) => b.setAttribute('aria-pressed', ui.view === 'dash' && b.dataset.s === ui.s))
+  document.querySelector('.mock button[data-view]').setAttribute('aria-pressed', ui.view === 't45')
+  main.querySelector('h1').textContent = ui.view === 't45' ? 'T45 fields' : 'Dashboard'
+  const app = document.getElementById('dash')
+  if (ui.view === 't45') return (app.innerHTML = t45())
+  if (ui.s === 'empty') return (app.innerHTML = emptyState('No data yet', 'Finish a workout and your weeks, weights and totals show up here.', 'Go to Workout'))
+  if (ui.s === 'error') return (app.innerHTML = emptyState("Couldn't load your data", 'Your workouts are still on this device.', 'Retry'))
+  render(metrics(STATES[ui.s]))
+  play({ reduced: ui.rm, freeze: ui.freeze, slow: ui.slow })
+}
+main.querySelector('.mock').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  if (!b) return
+  ui.freeze = null
+  if (b.dataset.s) { ui.s = b.dataset.s; ui.view = 'dash' }
+  if (b.dataset.view) ui.view = 't45'
+  scrollTo(0, 0); show()
+})
+const rm = document.getElementById('rm'); rm.checked = ui.rm
+rm.onchange = () => { ui.rm = rm.checked; show() }
+document.getElementById('slow').onchange = (e) => { ui.slow = e.target.checked; show() }
+matchMedia('(min-width:900px)').addEventListener('change', () => { ui.freeze = 1e9; show() })   // resize never replays
+show()
+</script>
+</html>

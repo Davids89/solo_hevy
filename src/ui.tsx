@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
-import type { Block } from './logic.ts'
+import { readMeasure, type Block } from './logic.ts'
 
 const PATHS = {
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   dumbbell: 'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',
   person: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  dashboard: 'M4 4h16v6H4zM12 4v6M4 14h8v6H4zM15 14h5v6h-5z', // the screen's own layout
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5',
@@ -82,6 +83,41 @@ export function EmptyState({ title, text, action }: { title: string; text: strin
       <h2>{title}</h2>
       <p>{text}</p>
       {action && <button class="pri" onClick={action.onClick}>{action.label}</button>}
+    </div>
+  )
+}
+
+type FieldProps = {
+  id: string; label: string; value: string; mode: 'numeric' | 'decimal'; help?: ComponentChildren; err?: string; disabled?: boolean
+  onInput: (v: string) => void; onBlur?: () => void
+}
+/** Label, underline input and, under it, its help or its error. */
+export function Field({ id, label, value, mode, help, err, disabled, onInput, onBlur }: FieldProps) {
+  return (
+    <div class="field">
+      <label for={id}>{label}</label>
+      <input id={id} inputMode={mode} placeholder="Optional" autocomplete="off" value={value} disabled={disabled} onFocus={selectAll}
+        aria-invalid={err ? true : undefined} aria-describedby={err || help ? `${id}-d` : undefined}
+        onInput={(e) => onInput(e.currentTarget.value)} onBlur={onBlur} />
+      {err ? <p class="err" role="alert" id={`${id}-d`} key="err">{err}</p> : help && <p id={`${id}-d`} key="help">{help}</p>}
+    </div>
+  )
+}
+
+/** True if both can be saved; if not, focus goes to the first wrong one. */
+export function measuresValid(typed: { kcal: string; km: string }): boolean {
+  const wrong = (['kcal', 'km'] as const).find((k) => readMeasure(k, typed[k]) === null)
+  if (wrong) document.getElementById(wrong)?.focus()
+  return !wrong
+}
+
+/** Card with the kcal and km of a workout (Finish and workout detail). `check` = show errors. */
+export function WatchFields({ kcal, km, check, disabled, kcalHelp, onEdit }: { kcal: string; km: string; check: boolean; disabled?: boolean; kcalHelp?: ComponentChildren; onEdit: (p: { kcal?: string; km?: string }) => void }) {
+  const err = (k: 'kcal' | 'km', v: string, text: string) => (check && readMeasure(k, v) === null ? text : undefined)
+  return (
+    <div class="card fields">
+      <Field id="kcal" label="Kcal from my watch" mode="numeric" value={kcal} disabled={disabled} help={kcalHelp} err={err('kcal', kcal, 'Enter 1 to 5000')} onInput={(v) => onEdit({ kcal: v })} />
+      <Field id="km" label="Distance (km)" mode="decimal" value={km} disabled={disabled} err={err('km', km, 'Up to 300, at most 2 decimals')} onInput={(v) => onEdit({ km: v })} />
     </div>
   )
 }

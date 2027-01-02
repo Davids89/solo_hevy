@@ -16,6 +16,11 @@
 * { box-sizing: border-box }
 body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust:100% }
 main { padding: calc(env(safe-area-inset-top) + 12px) 16px calc(max(16px, env(safe-area-inset-bottom)) + 88px) }
+/* Keyboard focus scrolls clear of the floating bars: same room as the bottom padding of main. Not on desktop (sidebar). */
+@media (max-width:899px) {
+  :root:has(main.side) { scroll-padding-bottom:calc(max(16px, env(safe-area-inset-bottom)) + 88px) }
+  :root:has(main.withbar) { scroll-padding-bottom:calc(max(16px, env(safe-area-inset-bottom)) + 88px + 56px) }
+}
 nav { position:fixed; z-index:40; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); display:flex; background:var(--surface); box-shadow:var(--shadow-bar); border-radius:var(--r-full); padding:4px }
 nav a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; min-height:52px; justify-content:center; border-radius:999px; font-size:12px; font-weight:600; color:var(--dim); text-decoration:none; transition:color var(--t-fast) var(--ease-out), background-color var(--t-fast) var(--ease-out), transform var(--t-press) var(--ease-out), border-color var(--t-fast) var(--ease-out) }
 nav a.on { color:var(--fg); background:var(--pill-on) }
@@ -349,4 +354,121 @@ nav .sidesync { display:none }
   nav .sidesync .sync small { display:block }
   /* the mini-bar sits above the sync row */
   .minibar.oversync, .minibar.lifted.oversync { bottom:68px }
+}
+
+/* Number fields with label and help or error (T45) */
+.fields { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:16px; align-items:start }
+.field label { display:block; font-size:14px; color:var(--dim) }
+.field input { font-variant-numeric:tabular-nums }
+.field input[aria-invalid] { border-bottom-color:var(--bad) }
+.field input[aria-invalid]:focus-visible { border-bottom-color:var(--bad); box-shadow:0 1px 0 var(--bad) }
+.field p { font-size:13px; color:var(--dim); margin:6px 0 0 }
+.field p.err { color:var(--bad-text) }
+.field p a { color:var(--acc-text) }
+h2 + .field { margin-top:10px }
+
+/* Dashboard (T47). Only transform and opacity move (dashboard.tsx). --plot = height of the tallest bar. */
+.dash h3, .dash p, .dash ul { margin:0; padding:0 }
+.dash ul { list-style:none }
+.dash .dim { font-size:13px }
+.dash .card { min-width:0 }
+.num { display:inline-grid; font-variant-numeric:tabular-nums }
+.num > * { grid-area:1/1 }
+.num > .sz { visibility:hidden }
+
+.dash .top { display:grid; grid-template-columns:minmax(0,1fr) 1px minmax(0,1.12fr); column-gap:14px }
+.split { background:var(--line-strong); opacity:.55 }
+.streak { display:flex; flex-direction:column; min-width:0 }
+.dash .big { font-size:clamp(72px, 24vw, 112px); font-weight:800; letter-spacing:-.06em; line-height:.86; margin:2px 0 8px -3px }
+.streak h2 { font-size:15px }
+.rackwrap { margin-top:auto; padding-top:16px }
+.rack { --plot:180px; display:flex; gap:2px; align-items:flex-end; height:calc(var(--plot) + 4px); border-bottom:1px solid var(--line); padding-bottom:2px }
+.wk { flex:1; min-width:0; display:flex; flex-direction:column-reverse; gap:2px }
+.wk b { height:min(30px, calc((var(--plot) - 2px * (var(--max) - 1)) / var(--max))); border-radius:2px; background:var(--line-strong) }
+.wk.in b { background:var(--acc-text) }
+.wk.none { height:3px; border-radius:2px; background:var(--surface-2) }
+.wk.open { height:14px; border:1px dashed var(--line-strong); border-radius:2px }
+.rackcap { display:flex; justify-content:space-between; gap:4px; margin-top:4px }
+
+.records { min-width:0 }
+.dash .kg { font-size:clamp(34px, 11vw, 46px); font-weight:800; letter-spacing:-.035em; line-height:1.05; margin-bottom:4px }
+.kg small, .sum small { font-size:15px; font-weight:600; letter-spacing:0; color:var(--dim); margin-left:4px }
+.exname { font-size:15px; font-weight:600; line-height:1.3; overflow-wrap:anywhere }
+.facts { border-top:1px solid var(--line); margin-top:12px; padding-top:10px }
+.facts h3 { font-size:13px; font-weight:600; color:var(--dim) }
+.facts li { margin-top:10px }
+.facts li > span { display:block }
+.fv { font-size:17px; font-weight:700; line-height:1.3; overflow-wrap:anywhere }
+.facts li > .herd { display:grid; grid-template-columns:repeat(auto-fill, 20px); gap:3px 2px; margin:5px 0 3px }
+.herd svg { display:block; width:20px; height:15px; fill:var(--acc-text) }
+.herd .ghost { fill:var(--line-strong); opacity:.4 }
+.herd .part { position:relative }
+.herd .part > span { position:absolute; inset:0 auto 0 0; overflow:hidden }
+
+.whead { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:0 8px }
+.metrics { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; margin-top:10px }
+.sum { font-size:34px; font-weight:800; letter-spacing:-.03em; line-height:1.15; white-space:nowrap }
+.cols { --plot:72px; --min:6px; display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); align-items:end; margin-top:6px }
+.cols.km { --plot:40px; --min:4px }
+.col { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-width:0 }
+.val { font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; line-height:16px; white-space:nowrap }
+.slot { width:100%; height:calc(var(--plot) + 16px); display:flex; flex-direction:column; justify-content:flex-end; align-items:center; border-bottom:1px solid var(--line-strong) }
+.col.future .slot { border-bottom-color:transparent }
+.day { font-size:13px; line-height:20px; color:var(--dim) }
+.today .day, .day.today { color:var(--fg); font-weight:700; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px }
+/* a bar is a window of the final height; its fill slides up inside it, so the stripes do not stretch */
+.dbar { width:min(24px, 68%); height:max(var(--min), calc(var(--v) * var(--plot))); overflow:hidden; border-radius:4px 4px 0 0; flex:none }
+.dbar > i { position:relative; display:flex; flex-direction:column; gap:2px; height:100% }
+.cap { position:absolute; inset:0 0 auto; height:2px; background:var(--fg); opacity:0 }
+.seg { flex:1 1 0; background:var(--acc-text) }
+.seg.est { background:repeating-linear-gradient(135deg, var(--acc-text) 0 2px, transparent 2px 5px); box-shadow:inset 0 0 0 1px var(--acc-text); border-radius:3px 3px 0 0 }
+.unk { width:min(18px, 68%); height:18px; flex:none; border:1px dashed var(--line-strong); border-bottom:0; border-radius:4px 4px 0 0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; font-style:normal; color:var(--dim) }
+.legend { display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:4px }
+.legend span { display:flex; align-items:center; gap:5px }
+.legend .seg { flex:none; width:10px; height:10px; border-radius:2px }
+.legend .unk { width:11px; height:13px; border-bottom:1px dashed var(--line-strong); border-radius:2px; font-size:9px }
+.dash .note2 { font-size:14px; color:var(--dim); margin-top:4px }
+.note2 a { color:var(--acc-text) }
+
+.pair { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:12px }
+.pair .card { display:flex; flex-direction:column }
+.dash .total { font-size:24px; font-weight:800; letter-spacing:-.02em; line-height:1.2; margin-top:8px; white-space:nowrap }
+.fort { margin-top:auto }
+.wrow { margin-top:12px }
+.wrow .cols { --plot:66px; margin-top:2px; column-gap:2px }
+.wrow .slot { height:84px }
+.wrow .dbar { width:min(20px, 100%) }
+.wrow .dbar > i { background:var(--acc-text) }
+.wrow .unk { width:min(18px, 100%) }
+.wrow .col:first-child .val { align-self:flex-start }
+.wrow .col:last-child .val { align-self:flex-end }
+.days2 { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); column-gap:2px; text-align:center }
+.tleg { margin-top:6px }
+.dash .muscles { margin-top:auto; padding-top:6px }
+.muscles li { margin-top:9px }
+.muscles .row { display:flex; justify-content:space-between; gap:4px; font-size:13px; line-height:1.3 }
+.muscles .num { justify-items:end }
+.muscles .zero { color:var(--dim) }
+.track { height:6px; border-radius:3px; background:var(--surface-2); margin-top:3px; overflow:hidden }
+.track i, .track u { display:block; height:100% }
+.track u { border-radius:0 3px 3px 0; background:var(--acc-text) }
+.dash .big.long { font-size:clamp(48px, 15vw, 88px) }
+@media (max-width:359px) {
+  .dash .top { column-gap:10px; padding-inline:12px }
+  .pair { gap:8px }
+  .pair .card { padding-inline:10px }
+  .rack { gap:1.5px }
+}
+@media (min-width:900px) {
+  .dash .card { padding:20px }
+  .dash .top { column-gap:28px; grid-template-columns:minmax(0,1fr) 1px minmax(0,1.05fr) }
+  .dash .big:not(.long) { font-size:136px }
+  .dash .kg { font-size:52px }
+  .rack { --plot:148px; gap:6px }
+  .metrics { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:32px; align-items:start }
+  .cols.km { --plot:72px }
+  .wrow .cols { --plot:70px }
+  .wrow .slot { height:88px }
+  .wrow .cols, .days2 { column-gap:8px }
+  .muscles li { margin-top:14px }
 }

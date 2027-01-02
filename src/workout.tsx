@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { clearActive, dbp, finishActive, getLive, getActive, getRow, putRow, saveActive, uid } from './db.ts'
 import { blockLabel, buildActive, cleanNum, collectLast, finishWorkout, fmtDuration, fmtKg, fmtLive, group, MAX_ROUNDS, routineChanges, setCount, unticked, updateRoutine, volume, type Active, type ASet, type Block, type Routine, type Workout as W } from './logic.ts'
 import { ExerciseHistory, NameLink, Picker, Thumb } from './exercises.tsx'
-import { BlockInfo, EmptyState, Header, Icon, Menu, PillAction, RoundButton, Sheet, StatBlock, SwipeRow, selectAll } from './ui.tsx'
+import { BlockInfo, EmptyState, Header, Icon, measuresValid, Menu, PillAction, RoundButton, Sheet, StatBlock, SwipeRow, WatchFields, selectAll } from './ui.tsx'
 
 /** Sets of the most recent finished workout per exercise id. */
 export async function loadLast(ids: string[]) {
@@ -45,18 +45,25 @@ async function readChanges(a: Active) {
 const NO_SETS = 'Tick at least one set as done, or discard the workout.'
 const SAVE_ERR = 'Could not save. Your workout is still open, try again.'
 
-/** The one confirmation of Finish: what will not be saved and the offer to update the routine. */
-function FinishSheet({ a, now, changes, saving, err, onSave, onBack }: { a: Active; now: number; changes: string[]; saving: boolean; err: string; onSave: (update: boolean) => void; onBack: () => void }) {
+/** The one confirmation of Finish: kcal and km, what will not be saved and the offer to update the routine. */
+function FinishSheet({ a, endedAt, changes, saving, err, onEdit, onSave, onBack }: { a: Active; endedAt: number; changes: string[]; saving: boolean; err: string; onEdit: (p: { kcal?: string; km?: string }) => void; onSave: (update: boolean) => void; onBack: () => void }) {
   const lost = unticked(a)
   const n = lost.reduce((s, e) => s + e.n, 0)
+  const [check, setCheck] = useState(false)
+  const typed = { kcal: a.kcal ?? '', km: a.km ?? '' }
+  const submit = (update: boolean) => {
+    setCheck(true)
+    if (measuresValid(typed)) onSave(update)
+  }
   return (
     <Sheet label="Finish workout" onClose={saving ? undefined : onBack}>
       <Header title="Finish workout" left={<button class="pill ghost" disabled={saving} onClick={onBack}>Back</button>} right={<span class="sp" />} />
       <div class="card fstats">
-        <StatBlock label="Time" value={fmtDuration(now - a.startedAt)} />
+        <StatBlock label="Time" value={fmtDuration(endedAt - a.startedAt)} />
         <StatBlock label="Volume" value={fmtKg(volume(a))} />
         <StatBlock label="Sets" value={setCount(a)} />
       </div>
+      <WatchFields {...typed} check={check} disabled={saving} kcalHelp="Use total calories" onEdit={onEdit} />
       {n > 0 && (
         <>
           <h2 class="fh warn">{n} {n === 1 ? 'set' : 'sets'} not ticked</h2>
@@ -78,8 +85,8 @@ function FinishSheet({ a, now, changes, saving, err, onSave, onBack }: { a: Acti
       )}
       <div class="finact">
         {err && <div class="err" role="alert">{err}</div>}
-        <button class="pri full" disabled={saving} onClick={() => onSave(changes.length > 0)}>{changes.length ? 'Finish and update routine' : 'Finish workout'}</button>
-        {changes.length > 0 && <button class="ghost full" disabled={saving} onClick={() => onSave(false)}>Finish without updating</button>}
+        <button class="pri full" disabled={saving} onClick={() => submit(changes.length > 0)}>{changes.length ? 'Finish and update routine' : 'Finish workout'}</button>
+        {changes.length > 0 && <button class="ghost full" disabled={saving} onClick={() => submit(false)}>Finish without updating</button>}
       </div>
     </Sheet>
   )
@@ -92,6 +99,7 @@ export function Workout() {
   const [msg, setMsg] = useState({ text: '', n: 0 }) // n re-mounts the alert, so it is announced again
   const [changes, setChanges] = useState<string[]>() // set = the Finish sheet is open
   const [saving, setSaving] = useState(false)
+  const tapped = useRef(0) // when Finish was tapped: the workout ends then, not when the sheet is confirmed
   const busy = useRef(false) // a second tap can land before `saving` renders
   const live = useRef<Active | undefined>(undefined) // the workout on screen while Finish reads the routine; undefined = discarded or left
   const [last, setLast] = useState(new Map<string, { kg: number; reps: number }[]>())
@@ -128,6 +136,7 @@ export function Workout() {
     if (busy.current) return
     if (!setCount(a!)) return say(NO_SETS)
     say('')
+    tapped.current = Date.now()
     busy.current = true
     live.current = a
     // no offer if the routine cannot be read: finishing is never blocked
@@ -137,17 +146,16 @@ export function Workout() {
     const w = live.current
     if (!w) return
     if (!setCount(w)) return say(NO_SETS)
-    const c = r ? routineChanges(w, r.routine, r.names) : []
-    if (c.length || unticked(w).length) return setChanges(c)
-    await save(false, w)
+    setChanges(r ? routineChanges(w, r.routine, r.names) : [])
   }
-  async function save(update: boolean, w = a!) {
+  async function save(update: boolean) {
     if (busy.current) return
+    const w = a!
     busy.current = true
     setSaving(true)
     say('')
     try {
-      await finishActive(finishWorkout(w, Date.now()))
+      await finishActive(finishWorkout(w, tapped.current))
     } catch {
       busy.current = false
       setSaving(false)
@@ -313,7 +321,7 @@ export function Workout() {
         />
       )}
       {hist && <ExerciseHistory {...hist} onClose={() => setHist(undefined)} />}
-      {changes && <FinishSheet a={a} now={now} changes={changes} saving={saving} err={msg.text} onSave={save} onBack={() => { setChanges(undefined); say('') }} />}
+      {changes && <FinishSheet a={a} endedAt={tapped.current} changes={changes} saving={saving} err={msg.text} onEdit={(p) => edit((a) => ({ ...a, ...p }))} onSave={save} onBack={() => { setChanges(undefined); say('') }} />}
     </>
   )
 }

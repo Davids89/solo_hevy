@@ -49,6 +49,18 @@ kg only.
 5. JSON backup export and import (includes my own photos), with a reminder to back up.
 6. My own photo for any exercise (camera or library). Every place that lists an exercise shows a small avatar: my photo, else the bundled image, else the exercise's initial.
 
+## Dashboard (after the MVP)
+A tab that sums up finished workouts: weeks in a row, heaviest set, a few curious facts
+of the last 3 months, a weekly summary (kcal and km) and the last 14 days. Its charts fill
+in when it opens. Definitions are in `docs/tasks.md`, "Dashboard (T45-T47)".
+- **Honest numbers.** Anything estimated shows "≈", and missing data is shown as missing,
+  not as zero.
+- **kcal** are estimated from duration and body weight; a value typed from the watch wins.
+  A web app cannot read Apple Health.
+- **km** is one optional total per workout.
+- **Body weight** is one number in Settings. It stays on the device and in the backup; it
+  does not sync.
+
 ## Risks
 - **iOS can delete the app's data.** Safari may clear website storage for sites
   that have not been used for a while. Mitigations: the app must be installed to
@@ -69,9 +81,10 @@ kg only.
   the home-screen app, so sign-in uses a 6-digit code typed into the app.
 
 ## Not now (maybe later)
-Charts and progress graphs, personal records, rest timer (a block shows its rests and
+Progress charts per exercise, estimated 1RM and records per exercise, training goals, choosing a date range,
+distance per exercise, rest timer (a block shows its rests and
 its time as text; nothing counts down or alerts), reusable blocks shared between routines, lb units,
-set types, RPE, exercise and workout notes, plate calculator, body measurements, live real-time sync
+set types, RPE, exercise and workout notes, plate calculator, body measurements (other than one body weight for the kcal estimate), live real-time sync
 (sync is on open, on reconnect and after edits), syncing the workout in progress,
 Google sign-in, smartwatch, exercise videos or GIFs, workout programs or folders, importing
 past workouts from a Hevy CSV export (dropped from the MVP).

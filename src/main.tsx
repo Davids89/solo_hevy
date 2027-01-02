@@ -8,6 +8,7 @@ import { Workout } from './workout.tsx'
 import { History } from './history.tsx'
 import { Settings } from './settings.tsx'
 import { Profile } from './profile.tsx'
+import { Dashboard } from './dashboard.tsx'
 import { Login, SidebarSync } from './login.tsx'
 import { startSync, syncEnabled } from './sync.ts'
 import { Icon, type IconName } from './ui.tsx'
@@ -91,7 +92,7 @@ function App() {
   if (!ready) return null
   const [, p0 = 'history', arg] = hash.split('/')
   const page = p0 === 'login' && !syncEnabled ? 'history' : p0
-  const tab = page === 'exercises' || page === 'settings' ? 'profile' : page === 'routines' || page === 'profile' ? page : page === 'workout' ? '' : 'history'
+  const tab = page === 'exercises' || page === 'settings' ? 'profile' : page === 'routines' || page === 'profile' || page === 'dashboard' ? page : page === 'workout' ? '' : 'history'
   const showTabs = page !== 'workout' && page !== 'login' && !(page === 'routines' && arg)
   const nav = (p: string, label: string, icon: IconName) => (
     <a href={`#/${p}`} class={tab === p ? 'on' : ''} aria-current={tab === p ? 'page' : undefined}>
@@ -119,7 +120,7 @@ function App() {
       )}
       {/* keyed by route so each screen fades in (T36); screens keep drafts in IndexedDB or reload them on mount */}
       <main key={page + (arg ?? '')} id="main" tabIndex={-1} class={(busy && page !== 'workout' ? 'withbar ' : '') + (showTabs ? 'side' : '') + (page === 'login' ? 'plain' : '')}>
-        {page === 'workout' ? <Workout /> : page === 'login' ? <Login /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : page === 'profile' ? <Profile /> : <History id={arg} />}
+        {page === 'workout' ? <Workout /> : page === 'login' ? <Login /> : page === 'routines' ? <Routines id={arg} /> : page === 'exercises' ? <Exercises /> : page === 'settings' ? <Settings /> : page === 'profile' ? <Profile /> : page === 'dashboard' ? <Dashboard /> : <History id={arg} />}
       </main>
       <Lightbox />
       {busy && page !== 'workout' && <MiniBar lifted={showTabs} onDiscard={() => setBusy(false)} />}
@@ -128,6 +129,7 @@ function App() {
           <a class="brand" href="#/history">Solo Hevy</a>
           {nav('history', 'Home', 'home')}
           {nav('routines', 'Workout', 'dumbbell')}
+          {nav('dashboard', 'Dashboard', 'dashboard')}
           {nav('profile', 'Profile', 'person')}
           <SidebarSync />
         </nav>
