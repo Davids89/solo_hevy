@@ -32,6 +32,9 @@
 /* ---- Base */
 * { box-sizing:border-box }
 html { background:var(--bg) }
+/* iOS home-screen app: while the page is shorter than the screen, WebKit's viewport is short by the status bar and
+   bottom:0 lands too high (bugs.webkit.org 313800, 254868). A root as tall as the screen avoids it; the lvh cap avoids extra scroll. */
+@media (display-mode:standalone) { html { min-height:min(100lvh, calc(100% + env(safe-area-inset-top))) } }
 body { margin:0; background:var(--bg); color:var(--fg); font:500 16px/1.4 var(--font-text); -webkit-text-size-adjust:100% }
 main { padding:calc(env(safe-area-inset-top) + 12px) var(--gutter) calc(env(safe-area-inset-bottom) + 88px) }
 @media (max-width:899px) {
